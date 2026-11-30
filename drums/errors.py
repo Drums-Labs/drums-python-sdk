@@ -78,8 +78,29 @@ class EnvGone(NotFound):
 
 
 class Conflict(DrumsError):
-    """409: the env's state does not allow this operation (e.g. step on a quarantined env; code `wrong_state`).
-    A destroyed env raises EnvGone instead."""
+    """409: the env's state does not allow this operation (code `wrong_state`, e.g. step on an env that is down).
+    A quarantined env raises Quarantined instead, a destroyed one EnvGone."""
+
+
+class Quarantined(Conflict):
+    """409 `wrong_state` from a quarantined env: its state is not trusted (a gate failed, a capture failed, or a client
+    or an operator quarantined it). drumsd never restores into it by itself, so every reset, step, save or fork on it
+    gets this same reply at once and retrying does not help. The ways out: `env.release()` then `env.reset()` (a new
+    episode in the same env), or `env.close()` and a new env. `reason` says why it was quarantined (e.g. "gate cgroup
+    failed: ...") and `next` is drumsd's own advice; a drumsd before v0.2.1 sends neither, so both are None then. A
+    subclass of Conflict, so `except Conflict` still catches it."""
+
+    def __init__(self, status: int, message: str, body=None):
+        super().__init__(status, message, body)
+        b = body if isinstance(body, dict) else {}
+        self.reason = b.get("reason")
+        self.next = b.get("next")
+
+    def __str__(self) -> str:
+        # the way out before the reason: a reason can run to 4000 characters, and callers cut long messages
+        why = f" (reason: {self.reason})" if self.reason else ""
+        return (f"{super().__str__()}; it stays quarantined until it is released or closed: env.release() then "
+                f"env.reset(), or env.close() and a new env{why}")
 
 
 class Overloaded(DrumsError):
@@ -177,7 +198,8 @@ class RestoreFailed(EnvFailed):
 
 
 class GateFailed(EnvFailed):
-    """A gate failed: the env is quarantined; its state is not trusted. Close it (or release + reset)."""
+    """A gate failed: the env is quarantined; its state is not trusted. Close it (or release + reset). Until then
+    every reset, step, save or fork on it raises Quarantined."""
 
 
 class TaskSetupFailed(EnvFailed):

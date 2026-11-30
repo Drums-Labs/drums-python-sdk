@@ -3,6 +3,16 @@
 All notable changes to the `drums` Python SDK. The SDK talks to drumsd over its HTTP API; the drumsd version each
 SDK version was built against is noted where it matters.
 
+## Unreleased
+
+### Added
+
+- **`Quarantined`**, a subclass of `Conflict`: the 409 `wrong_state` a quarantined env gives to reset, step, save and
+  fork. It carries why the env was quarantined (`reason`) and drumsd's advice (`next`), both sent by drumsd v0.2.1 and
+  later, and its message says the env stays quarantined until it is released and reset, or closed. Before, this was a
+  bare `Conflict`, so a loop that did not GET the record could not tell it from a passing refusal and kept resetting
+  ([drumsd#12](https://github.com/Drums-Labs/drumsd/issues/12)). `except Conflict` still catches it.
+
 ## 0.4.0 - 2026-11-18
 
 Fixes for training clients, from our first 128-desktop training run, integrated in one release. Minor version: new API and one
