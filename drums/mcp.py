@@ -5,7 +5,7 @@
     drums mcp --create [--task FILE] # create one computer, bind it, close it when the server exits
 
 Two layers, one tool list (drums/mcp_tools.json, the same list the gateway's /gw/mcp serves):
-- workspace tools (list_templates, create_computer, list_runs, create_api_key, read_audit_log, ...) call the HTTP API
+- workspace tools (list_templates, create_computer, list_runs, create_api_key, read_audit_log, request_app_credentials, ...) call the HTTP API
   through `Client.call`; runs, evaluations, API keys and the audit log exist only on the Drums gateway, so against a
   plain drumsd those tools answer "not available on this server (needs the Drums gateway)";
 - desktop tools (gui, screenshot, shell, read_file, ..., verify, fork, reset, load_task) act on one computer through
@@ -351,6 +351,25 @@ class Server:
 
     def read_audit_log(self, a):
         return self._gateway("GET", "/v1/audit" + _q(action=a.get("action"), limit=a.get("limit") or 50, cursor=a.get("cursor")))
+
+    # app accounts (logins for apps behind a sign-in): metadata and secure entry links only, never a secret
+    def list_app_accounts(self, a):
+        return self._gateway("GET", "/v1/app-accounts")
+
+    def request_app_credentials(self, a):
+        body = {k: a[k] for k in ("app", "label", "account_id") if a.get(k) is not None}
+        if "account_id" not in body and not ("app" in body and "label" in body):
+            raise ToolError("name the app and a label, or pass account_id")
+        return self._gateway("POST", "/v1/app-accounts/links", body)
+
+    def get_app_credentials_request(self, a):
+        return self._gateway("GET", f"/v1/app-accounts/links/{urllib.parse.quote(a['link_id'])}")
+
+    def request_managed_account(self, a):
+        body = {"app": a["app"]}
+        if a.get("note"):
+            body["note"] = a["note"]
+        return self._gateway("POST", "/v1/app-accounts/managed", body)
 
     # desktop tools ------------------------------------------------------------------------------------------------------
     def verify(self, a):

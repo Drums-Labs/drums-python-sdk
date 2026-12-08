@@ -316,6 +316,34 @@
       }
     },
     {
+      "name": "list_app_accounts",
+      "layer": "workspace",
+      "scope": "projects:read",
+      "description": "List the workspace's app accounts: logins for apps behind a sign-in that environments use. Metadata only: app, label, user name, sign-in method, status and how many episodes may use it at once. Never a secret.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}
+    },
+    {
+      "name": "request_app_credentials",
+      "layer": "workspace",
+      "scope": "projects:write",
+      "description": "Make a single-use secure entry link (15 minutes) on the console where an owner or admin of the workspace enters an app account's credentials; their browser encrypts them to the eval workers. Pass app and label for a new account, or account_id for a new secret. Returns the link and its id; never ask anyone to paste a password, code or cookie into a chat.",
+      "inputSchema": {"type": "object", "properties": {"app": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,47}$", "description": "Short app name, e.g. figma."}, "label": {"type": "string", "minLength": 1, "maxLength": 80, "description": "Which account, e.g. Design QA 1."}, "account_id": {"type": "string", "format": "uuid", "description": "An existing account, for a new secret."}}, "additionalProperties": false}
+    },
+    {
+      "name": "get_app_credentials_request",
+      "layer": "workspace",
+      "scope": "projects:read",
+      "description": "The state of a secure entry link from request_app_credentials: pending, received (with the account id), expired or cancelled. Never returns a secret.",
+      "inputSchema": {"type": "object", "properties": {"link_id": {"type": "string", "format": "uuid"}}, "required": ["link_id"], "additionalProperties": false}
+    },
+    {
+      "name": "request_managed_account",
+      "layer": "workspace",
+      "scope": "projects:write",
+      "description": "Ask for a Drums-managed account of an app (owners and admins). Drums staff set it up by hand where the app's terms allow; it serves only this workspace and is billed monthly while assigned.",
+      "inputSchema": {"type": "object", "properties": {"app": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,47}$"}, "note": {"type": "string", "maxLength": 500}}, "required": ["app"], "additionalProperties": false}
+    },
+    {
       "name": "gui",
       "layer": "desktop",
       "scope": "computers:write",
