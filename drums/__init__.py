@@ -57,8 +57,8 @@ import threading
 import warnings
 
 from .errors import (ActionFailed, AuthError, BadRequest, BatchError, CertificateError, CheckerError, CheckpointStale, Conflict, DaemonUnavailable, DrumsError, EnvFailed,  # noqa: F401
-                     EnvGone, ForkError, GateFailed, GuestError, InsecureTransport, InvalidEpisode, NotFound, NotQuiescent, Overloaded, RedirectRefused, RestoreFailed, TaskSetupFailed,
-                     TaskUnsupported)
+                     EnvGone, ForkError, GateFailed, GuestError, InsecureTransport, InvalidEpisode, NotFound, NotQuiescent, Overloaded, Quarantined, RedirectRefused, RestoreFailed,
+                     TaskSetupFailed, TaskUnsupported)
 from . import runs as _runs
 from .runs import Run, RunNotSupported
 
@@ -73,7 +73,7 @@ DEFAULT_IMAGE = "osworld-ubuntu"
 __all__ = ["ActionFailed", "connect", "Client", "Env", "Reward", "Observation", "StepResult", "State", "ForkResult", "env", "__version__",
            "DrumsError", "AuthError", "BadRequest", "NotFound", "EnvGone", "Conflict", "DaemonUnavailable", "GuestError", "EnvFailed",
            "RestoreFailed", "GateFailed", "TaskSetupFailed", "ForkError", "BatchError", "InvalidEpisode", "CheckerError", "NotQuiescent", "Overloaded",
-           "CheckpointStale", "TaskUnsupported", "InsecureTransport", "RedirectRefused", "check_transport"]
+           "CheckpointStale", "Quarantined", "TaskUnsupported", "InsecureTransport", "RedirectRefused", "check_transport"]
 
 __all__ += ["Run", "RunNotSupported"]
 
@@ -632,6 +632,8 @@ class Client:
                         cls = NotQuiescent
                     if e.code == 409 and isinstance(body_j, dict) and body_j.get("code") == "checkpoint_stale":
                         cls = CheckpointStale
+                    if e.code == 409 and isinstance(body_j, dict) and body_j.get("code") == "wrong_state" and body_j.get("state") == "quarantined":
+                        cls = Quarantined
                     if e.code == 422 and isinstance(body_j, dict) and body_j.get("code") == "task_unsupported":
                         cls = TaskUnsupported
                     if e.code == 409 and "slot is destroyed" in str(msg):      # drumsd < 0.4.2
@@ -1006,7 +1008,8 @@ class Env:
     # episode ----------------------------------------------------------------------------------------------------------
     def reset(self) -> "Env":
         """New episode from the image or saved state this env was made from (and the task's setup, for an env created
-        with a task)."""
+        with a task). Raises RestoreFailed / GateFailed / TaskSetupFailed if it did not come up ready, and Quarantined
+        if the env was quarantined already: release() it first, or close it and create a new env."""
         self.record = self.client.call("POST", f"/v1/slots/{self.id}/reset")
         self.steps = 0
         self._last_fork = None

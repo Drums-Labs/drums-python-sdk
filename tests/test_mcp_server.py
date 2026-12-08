@@ -76,6 +76,10 @@ class FakeGateway(BaseHTTPRequestHandler):
                 return self._send(400, {"error": "drumsd rejected the request", "code": "invalid_request"})
             if cid == "missing":
                 return self._send(404, {"error": f"no env {cid} on this drumsd", "code": "not_found"})
+            if cid == "quarantined" and parts[3:] == ["reset"]:       # drumsd keeps up to 4000 characters of gate detail
+                return self._send(409, {"error": "slot is quarantined: reset is not allowed (allowed from: ready, down)", "code": "wrong_state",
+                                        "state": "quarantined", "reason": "gate cgroup failed: " + "x" * 4000,
+                                        "next": "release (POST /v1/slots/{id}/release) then reset, or destroy it and create a new env"})
             if len(parts) == 3 and method == "GET":
                 return self._send(200, computer(1))
             if len(parts) == 3 and method == "DELETE":
@@ -445,6 +449,14 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(out, mcp.NO_TASK)
         res, out = self.tool("verify", {"computer_id": "c1"})
         self.assertFalse(res["isError"])
+
+    def test_reset_on_a_quarantined_computer_says_it_will_not_come_back_by_itself(self):
+        res, out = self.tool("reset", {"computer_id": "quarantined"})
+        self.assertTrue(res["isError"])
+        self.assertEqual(len(out), 1000, "a tool error keeps 1000 characters of a 4000-character reason")
+        self.assertTrue(out.startswith("server HTTP 409: slot is quarantined: reset is not allowed"), out[:200])
+        self.assertIn("it stays quarantined until it is released or closed", out)      # the way out comes before the reason
+        self.assertIn("(reason: gate cgroup failed: xxx", out)
 
     # safety -----------------------------------------------------------------------------------------------------------
     def test_destructive_tools_refuse_without_confirm_before_any_request(self):

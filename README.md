@@ -412,6 +412,7 @@ reply), `message` and `body`. Errors about a computer carry its record and gate 
 | `NotFound` | 404: no such computer, template, state or task |
 | `EnvGone` | 410: the computer was destroyed (closed, or reaped by its lease); a subclass of `NotFound` |
 | `Conflict` | 409: the computer's state does not allow this operation |
+| `Quarantined` | 409: the computer is quarantined, so reset, step, save and fork are refused until you `release()` then `reset()` it, or close it (`reason`, `next`); a subclass of `Conflict` |
 | `NotQuiescent` | 409: fork or save found no safe moment to capture; nothing was captured |
 | `CheckpointStale` | 409: the template's checkpoint predates this runtime; the installer must run again |
 | `Overloaded` | 429: rate limited, host full or near its memory limit; nothing was started. Raised after the retries ran out (`retry_after`, `retries`) |

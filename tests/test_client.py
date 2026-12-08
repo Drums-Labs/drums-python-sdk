@@ -14,6 +14,9 @@ import drums.aio  # noqa: E402
 
 TOKEN = "t" * 43
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + (1920).to_bytes(4, "big") + (1080).to_bytes(4, "big") + b"\x08\x02\x00\x00\x00"
+QUARANTINE_REASON = 'gate cgroup failed: {"failed":["outside_cgroup"],"strays":[{"comm":"sh"}]}'
+QUARANTINE_NEXT = ("release (POST /v1/slots/{id}/release) then reset, or destroy it and create a new env; the env is not restored "
+                   "into again by itself")
 
 
 def slot(i, state="ready", episode=1, verdict="pending", **kw):
@@ -58,12 +61,27 @@ class Fake(BaseHTTPRequestHandler):
             return True
         return False
 
+    def _wrong_state(self):
+        """/v1/slots/quarantined/...: a quarantined env, refused as drumsd v0.2.1 and later do (with reason and next);
+        /v1/slots/quarantined-old/...: as v0.2.0 did (code and state only); /v1/slots/down/...: an env that is down."""
+        parts = self.path.split("/")
+        if len(parts) != 5 or parts[3] not in ("quarantined", "quarantined-old", "down") or parts[4] not in ("reset", "step", "capture", "branch"):
+            return False
+        eid, op = parts[3], {"branch": "capture"}.get(parts[4], parts[4])
+        state = "down" if eid == "down" else "quarantined"
+        body = {"error": f"slot is {state}: {op} is not allowed (allowed from: {'ready, down' if op == 'reset' else 'ready'})",
+                "code": "wrong_state", "state": state}
+        if eid == "quarantined":
+            body.update(reason=QUARANTINE_REASON, next=QUARANTINE_NEXT)
+        self._send(409, body)
+        return True
+
     def do_POST(self):
         b = self._body()
         Fake.calls.append(("POST", self.path, b))
         if not self._authed():
             return
-        if self._gone():
+        if self._gone() or self._wrong_state():
             return
         if self.path == "/v1/slots":
             ck = b["checkpoint"]
@@ -426,6 +444,33 @@ class ClientTests(unittest.TestCase):
         with self.assertRaises(drums.EnvGone) as cm:
             e.step("x")
         self.assertEqual((cm.exception.status, cm.exception.closed_reason), (410, "lease: idle 1800 s"))
+
+    def test_a_quarantined_env_is_typed_and_says_why_and_what_to_do(self):
+        # drumsd issue 12: an env quarantined by a gate got 10,325 resets in 50 s, each refused with the same bare 409
+        e = drums.Env(self.c, {"id": "quarantined", "state": "ready"})
+        Fake.calls.clear()
+        with self.assertRaises(drums.Quarantined) as cm:
+            e.reset()
+        q = cm.exception
+        self.assertIsInstance(q, drums.Conflict, "Quarantined is a Conflict (old except clauses still catch it)")
+        self.assertEqual((q.status, q.reason, q.next, q.body["state"]), (409, QUARANTINE_REASON, QUARANTINE_NEXT, "quarantined"))
+        self.assertEqual(q.message, "slot is quarantined: reset is not allowed (allowed from: ready, down)")
+        self.assertEqual(len(Fake.calls), 1, "sent once: a 409 is not retried")
+        self.assertIn("it stays quarantined until it is released or closed: env.release() then env.reset(), or env.close() and a new env",
+                      str(q))
+        self.assertTrue(str(q).endswith(f"(reason: {QUARANTINE_REASON})"), str(q))
+        for op in (lambda: e.step("pyautogui.press('shift')"), e.save, lambda: e.fork(2)):
+            with self.assertRaises(drums.Quarantined):
+                op()
+        # a drumsd before v0.2.1 sent code and state only: the same error, without a reason
+        with self.assertRaises(drums.Quarantined) as cm:
+            drums.Env(self.c, {"id": "quarantined-old", "state": "ready"}).reset()
+        self.assertEqual((cm.exception.reason, cm.exception.next), (None, None))
+        self.assertNotIn("(reason:", str(cm.exception))
+        # an env refused for another state (here: down) is still a plain Conflict
+        with self.assertRaises(drums.Conflict) as cm:
+            drums.Env(self.c, {"id": "down", "state": "down"}).step("pyautogui.press('shift')")
+        self.assertNotIsInstance(cm.exception, drums.Quarantined)
 
     def test_fork_returns_its_saved_state_and_the_old_shape(self):
         e = self.c.create()
