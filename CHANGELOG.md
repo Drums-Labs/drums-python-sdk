@@ -3,6 +3,13 @@
 All notable changes to the `drums` Python SDK. The SDK talks to drumsd over its HTTP API; the drumsd version each
 SDK version was built against is noted where it matters.
 
+## Unreleased
+
+### Added
+
+- **Prepaid credits.** `drums billing balance|usage|purchases` and `ConsoleClient.billing(workspace)` read a workspace's
+  prepaid credits where its billing is switched on. A 402 `credits_required` gets a hint to add credits in the console.
+
 ## 0.5.0 - 2026-12-08
 
 The `drums` command line now drives the Drums console: projects, tasks, evaluations and training runs, with a

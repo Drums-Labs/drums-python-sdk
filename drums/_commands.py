@@ -740,6 +740,61 @@ def cmd_models_add(ctx: Ctx) -> int:
     return 0
 
 
+# ---- billing (prepaid credits) ----------------------------------------------------------------------------------
+
+def _usd(cents):
+    if cents is None:
+        return "-"
+    return f"{'-' if cents < 0 else ''}${abs(cents) / 100:,.2f}"
+
+
+def _usd_micros(m):
+    if m is None:
+        return "-"
+    usd = abs(m) / 1_000_000
+    text = f"{usd:,.2f}" if usd >= 0.01 or usd == 0 else f"{usd:,.4f}"
+    return f"{'-' if m < 0 else ''}${text}"
+
+
+def cmd_billing_balance(ctx: Ctx) -> int:
+    b = ctx.client().billing(ctx.workspace()).balance()
+
+    def human(d):
+        ctx.out.write(f"balance      {_usd(d.get('balance_cents'))}\n")
+        ctx.out.write(f"policy       {d.get('billing_policy')}\n")
+        ctx.out.write(f"can start    {'yes' if d.get('can_start') else 'no: add credits in the console, Settings, Billing'}\n")
+        pm = d.get("payment_method") or {}
+        ctx.out.write(f"payment      {pm.get('label') or 'none saved'}\n")
+        ctx.out.write(f"auto reload  {'on' if d.get('auto_reload_active') else 'off'}\n")
+        if d.get("payment_hold"):
+            ctx.out.write("hold         card charges are paused until the payment method is updated\n")
+    ctx.emit(b, human)
+    return 0
+
+
+def cmd_billing_usage(ctx: Ctx) -> int:
+    u = ctx.client().billing(ctx.workspace()).usage(ctx.a.days)
+
+    def human(d):
+        ctx.out.write(f"since {d.get('from')}: {_usd_micros(d.get('total_micros'))} at list price\n")
+        if ctx.a.by == "run":
+            table(ctx, [{"kind": r.get("kind"), "name": r.get("name"), "usd": _usd_micros(r.get("micros"))} for r in d.get("runs") or []],
+                  ["kind", "name", "usd"], "no usage")
+        else:
+            table(ctx, [{"service": s.get("service"), "usd": _usd_micros(s.get("micros"))} for s in d.get("services") or []],
+                  ["service", "usd"], "no usage")
+    ctx.emit(u, human)
+    return 0
+
+
+def cmd_billing_purchases(ctx: Ctx) -> int:
+    rows = ctx.client().billing(ctx.workspace()).purchases()
+    ctx.emit({"purchases": rows}, lambda d: table(
+        ctx, [{"created_at": r.get("created_at"), "kind": r.get("kind"), "amount": _usd(r.get("amount_cents")), "status": r.get("status"),
+               "method": r.get("method")} for r in d["purchases"]], ["created_at", "kind", "amount", "status", "method"], "no purchases"))
+    return 0
+
+
 # ---- parser -----------------------------------------------------------------------------------------------------
 
 def _parents():
@@ -855,8 +910,16 @@ def add_commands(sub) -> None:
     p.add_argument("--revision", help="branch, tag or commit (default main; stored pinned to its commit)")
     p.set_defaults(func=cmd_models_add)
 
+    _, s = _group(sub, "billing", "the workspace's prepaid credits (where billing is switched on)")
+    s.add_parser("balance", parents=[conn], help="the balance and whether new work can start").set_defaults(func=cmd_billing_balance)
+    p = s.add_parser("usage", parents=[conn], help="usage at list price by service or by run")
+    p.add_argument("--days", type=int, default=30, help="1 to 90 (default 30)")
+    p.add_argument("--by", choices=("service", "run"), default="service")
+    p.set_defaults(func=cmd_billing_usage)
+    s.add_parser("purchases", parents=[conn], help="purchases and auto reloads").set_defaults(func=cmd_billing_purchases)
 
-COMMANDS = ("login", "logout", "whoami", "projects", "tasks", "task-sets", "evals", "train", "models")
+
+COMMANDS = ("login", "logout", "whoami", "projects", "tasks", "task-sets", "evals", "train", "models", "billing")
 
 
 def run(a, out=None, err=None, env=None) -> int:
