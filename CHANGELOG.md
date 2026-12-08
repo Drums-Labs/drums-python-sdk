@@ -13,6 +13,13 @@ SDK version was built against is noted where it matters.
   bare `Conflict`, so a loop that did not GET the record could not tell it from a passing refusal and kept resetting
   ([drumsd#12](https://github.com/Drums-Labs/drumsd/issues/12)). `except Conflict` still catches it.
 
+### Fixed
+
+- **A closed `Client` can be garbage-collected.** With `close_on_exit=True` (the default for `drums.connect`), the
+  atexit hook held the client until the process ended, even after `close()`. `close()` now drops the hook once no env
+  is left to close, and a client used again after `close()` registers it again with its next env
+  ([#21](https://github.com/Drums-Labs/drums-python-sdk/issues/21)).
+
 ## 0.4.0 - 2026-11-18
 
 Fixes for training clients, from our first 128-desktop training run, integrated in one release. Minor version: new API and one
