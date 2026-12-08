@@ -64,6 +64,10 @@ class ConsoleError(Exception):
             return "check --base-url (or DRUMS_BASE_URL) and your network"
         if self.status == 401:
             return "the key is wrong, revoked or expired: run `drums login`"
+        if self.code == "access_denied":
+            return "no key was made; run `drums login` again to make a new request"
+        if self.code == "expired_token":
+            return None
         if self.status == 403 and scope:
             return f"this key lacks the scope {scope}: run `drums login` again and approve that scope"
         if self.code in ("quota_exceeded", "budget_exceeded"):

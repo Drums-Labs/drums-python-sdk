@@ -279,6 +279,7 @@ class Login(Base):
             rc, out, err = self.run_cli(["login", "--no-browser"], key=False)
             self.assertEqual(rc, 1, status)
             self.assertIn(word, err)
+            self.assertNotIn("your role", err)
             self.assertFalse(os.path.exists(os.path.join(self.cfg, "credentials.json")))
 
     def test_login_never_expires_is_refused(self):
