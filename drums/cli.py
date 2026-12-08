@@ -4,6 +4,12 @@
     drums mcp --print-config claude|claude-local|cursor|codex      # a client config snippet (placeholders, never a key)
     drums preflight --desktops N --hours H [--model-gpus 2:6] [--task-set ID] [--json]   # can this run start? (exit 1: no)
     drums version
+
+    drums login [--base-url URL] [--workspace SLUG] [--no-browser]   # device login: approve in the browser, a scoped expiring key is stored
+    drums whoami | logout
+    drums projects list|get|create   tasks list|add   task-sets versions   evals open|list|get|cancel
+    drums train start|list|get|cancel   models list|add
+    (every command takes --json; every command that writes takes --dry-run; see drums/_commands.py)
 """
 from __future__ import annotations
 
@@ -49,6 +55,8 @@ def build_parser() -> argparse.ArgumentParser:
     from ._preflight import add_arguments as preflight_arguments
     preflight_arguments(sub.add_parser("preflight", help="check that the gateway, key and workspace can carry N desktops for H hours"))
     sub.add_parser("version", help="print the SDK version")
+    from ._commands import add_commands
+    add_commands(sub)
     return ap
 
 
@@ -61,6 +69,9 @@ def main(argv=None) -> int:
     if a.command == "preflight":
         from ._preflight import run as preflight_run
         return preflight_run(a, sys.stdout, sys.stderr)
+    if getattr(a, "func", False) is not False:
+        from ._commands import run as run_command
+        return run_command(a)
     if a.command == "mcp":
         from .mcp import run
         return run(a)
