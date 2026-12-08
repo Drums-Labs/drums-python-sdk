@@ -349,7 +349,16 @@ drums train get <id> --project my-project --download-tasks train-tasks.jsonl
 
 drums models list [--base]       # your Hugging Face models; --base: every model evals can use
 drums models add org/name [--revision main]
+
+drums billing balance            # prepaid credits, where the workspace's billing is switched on
+drums billing usage [--days 30] [--by service|run]
+drums billing purchases
 ```
+
+Where a workspace's prepaid credits are switched on, `drums billing` reads them with the same key (`projects:read`);
+in Python, `ConsoleClient(base_url, key).billing("my-workspace").balance()` (also `usage(days)`, `purchases()`,
+`payment_method()`, `preferences()`). Buying credits and auto reload are in the console. When the credits are used up,
+starting work answers 402 `credits_required`, and the command line says to add credits.
 
 `--project` defaults to `DRUMS_PROJECT`. `tasks add` reads the task file format of the cookbook's
 [custom desktop task](https://github.com/Drums-Labs/drums-cookbook/tree/main/examples/custom-desktop-task) recipe

@@ -96,6 +96,24 @@ class Fake(BaseHTTPRequestHandler):
         if path == "/api/device/token" and method == "POST":
             nxt = st["device_seq"].pop(0)
             return self._reply(200, nxt)
+        if path.startswith("/api/w/ws1/billing/"):
+            if self.headers.get("Authorization") != f"Bearer {st.get('valid_key', KEY)}":
+                return self._err(401, "unauthenticated", "invalid API key")
+            what = path[len("/api/w/ws1/billing/"):]
+            if what == "balance":
+                return self._reply(200, {"billing_policy": "standard", "balance_cents": 1234, "balance_micros": 12_340_000, "can_start": True,
+                                         "payment_method": {"label": "Visa ending 4242, expires 04/31"}, "auto_reload_active": False, "payment_hold": False})
+            if what == "usage":
+                st["usage_q"] = q
+                return self._reply(200, {"from": "2026-11-09T00:00:00Z", "total_micros": 2000, "services": [{"service": "desktops", "micros": 2000, "quantity": 60}],
+                                         "runs": [{"kind": "eval", "name": "baseline", "micros": 2000}], "days": []})
+            if what == "purchases":
+                return self._reply(200, {"purchases": [{"id": "bp1", "kind": "checkout", "amount_cents": 2500, "status": "succeeded", "method": "Visa ending 4242", "created_at": "t"}]})
+            if what == "payment-method":
+                return self._reply(200, {"card": {"brand": "visa", "last4": "4242"}, "label": "Visa ending 4242"})
+            if what == "preferences":
+                return self._reply(200, {"auto_reload": False, "state": "off"})
+            return self._err(404, "not_found", "not found")
         if not path.startswith("/api/w/ws1/projects"):
             return self._err(404, "not_found", "not found")
         if self.headers.get("Authorization") != f"Bearer {st.get('valid_key', KEY)}":
@@ -338,6 +356,29 @@ class Commands(Base):
         self.assertEqual(doc["key_source"], "env")
         rc, out, _ = self.run_cli(["whoami"])
         self.assertIn("abcdefghijkl", out)
+
+    def test_billing_reads(self):
+        rc, out, err = self.run_cli(["billing", "balance"])
+        self.assertEqual(rc, 0, err)
+        self.assertIn("$12.34", out)
+        self.assertIn("Visa ending 4242", out)
+        rc, out, _ = self.run_cli(["billing", "usage", "--days", "7", "--by", "run"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(Fake.st["usage_q"], {"days": ["7"]})
+        self.assertIn("baseline", out)
+        self.assertIn("$0.0020", out)
+        rc, out, _ = self.run_cli(["billing", "purchases", "--json"])
+        self.assertEqual(json.loads(out)["purchases"][0]["amount_cents"], 2500)
+        self.assertEqual(self.writes(), [])
+
+    def test_billing_client_and_credits_required_hint(self):
+        c = console.ConsoleClient(self.url, KEY)
+        self.assertEqual(c.billing("ws1").payment_method()["card"]["last4"], "4242")
+        self.assertEqual(c.billing("ws1").preferences()["state"], "off")
+        with self.assertRaises(ValueError):
+            c.billing("ws1").usage(91)
+        e = console.ConsoleError(402, "Add credits to continue", "credits_required")
+        self.assertIn("Settings, Billing", e.hint())
 
     def test_projects(self):
         rc, out, _ = self.run_cli(["projects", "list", "--json"])

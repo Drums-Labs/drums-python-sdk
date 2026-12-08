@@ -70,6 +70,8 @@ class ConsoleError(Exception):
             return None
         if self.status == 403 and scope:
             return f"this key lacks the scope {scope}: run `drums login` again and approve that scope"
+        if self.code == "credits_required" or self.status == 402:
+            return "the workspace's prepaid credits are used up (or card charges are paused): an owner or admin adds credits in the console, Settings, Billing"
         if self.code in ("quota_exceeded", "budget_exceeded"):
             return "a workspace or project limit refused this; an owner or admin can change it in the console"
         if self.status == 403:
@@ -231,6 +233,11 @@ class ConsoleClient:
         doc = doc if isinstance(doc, dict) else {}
         msg = str(doc.get("error") or doc.get("message") or f"HTTP {status} with no JSON error")
         raise ConsoleError(status, msg, doc.get("code"), doc.get("request_id"), doc.get("details"), method, path, ra)
+
+    # ---- prepaid credits ----------------------------------------------------------------------------------------
+    def billing(self, workspace: str) -> "Billing":
+        """The workspace's prepaid credits (read only with a key): `client.billing("ws").balance()`."""
+        return Billing(self, workspace)
 
     # ---- device login -------------------------------------------------------------------------------------------
     def device_start(self, *, client_version: str, hostname: str | None, platform: str | None, workspace: str | None,
@@ -454,3 +461,39 @@ def task_body_sha256(body: dict) -> str:
     """`tasks.body_sha256`: sha256 of the canonical JSON of {instruction, setup, expected}, instruction trimmed."""
     doc = {"instruction": body["instruction"].strip(JS_WHITESPACE), "setup": body.get("setup") or {}, "expected": body.get("expected") or {}}
     return hashlib.sha256(canonical_json(doc).encode("utf-8")).hexdigest()
+
+
+class Billing:
+    """Read the prepaid credits of one workspace, where its billing is switched on (a workspace without it answers
+    404). A key with `projects:read` is enough. Buying credits, the payment portal and auto reload are in the console:
+    they need a signed-in owner or admin, never a key. Money is in integer cents (`*_cents`) or millionths of a USD
+    (`*_micros`)."""
+
+    def __init__(self, client: "ConsoleClient", workspace: str):
+        self._c, self._ws = client, workspace
+
+    def _path(self, rest: str) -> str:
+        return f"/api/w/{urllib.parse.quote(self._ws, safe='')}/billing/{rest}"
+
+    def balance(self) -> dict:
+        """The balance, the policy, whether new work can start (`can_start`), the saved payment method and auto reload."""
+        return self._c.call("GET", self._path("balance")) or {}
+
+    def usage(self, days: int = 30) -> dict:
+        """Usage at list price by day, by service and by run, over the last `days` (1 to 90)."""
+        if not 1 <= int(days) <= 90:
+            raise ValueError("days is 1 to 90")
+        return self._c.call("GET", self._path(f"usage?days={int(days)}")) or {}
+
+    def purchases(self) -> list:
+        """Purchases and auto reloads, newest first, with receipt links."""
+        return (self._c.call("GET", self._path("purchases")) or {}).get("purchases", [])
+
+    def payment_method(self) -> dict:
+        """The saved payment method's display fields (no card number), or `{"card": None, "label": None}`."""
+        return self._c.call("GET", self._path("payment-method")) or {}
+
+    def preferences(self) -> dict:
+        """Auto reload (target or fixed, threshold, amount, monthly limit) and its state."""
+        return self._c.call("GET", self._path("preferences")) or {}
+
