@@ -57,7 +57,7 @@ class FakeGateway(BaseHTTPRequestHandler):
         u = urllib.parse.urlsplit(self.path)
         path, q = u.path, dict(urllib.parse.parse_qsl(u.query))
         parts = path.strip("/").split("/")
-        gateway_only = len(parts) >= 2 and parts[1] in ("runs", "api-keys", "audit", "task-sets")
+        gateway_only = len(parts) >= 2 and parts[1] in ("runs", "api-keys", "audit", "task-sets", "app-accounts")
         if gateway_only and FakeGateway.no_runs:
             return self._send(404)                                 # axum's default: no body at all
         # ---- slots
@@ -135,6 +135,16 @@ class FakeGateway(BaseHTTPRequestHandler):
             if parts[2] == "nope":
                 return self._send(404, {"error": "no such run", "code": "not_found"})
             return self._send(200, {"id": parts[2], "status": "completed", "attempts": {"done": 3}, "events": []})
+        # ---- app accounts
+        if path == "/v1/app-accounts" and method == "GET":
+            return self._send(200, {"app_accounts": [{"id": "a1", "app": "drums-testapp", "label": "QA", "username": "qa-user", "status": "ready", "limit": 3}]})
+        if path == "/v1/app-accounts/links" and method == "POST":
+            return self._send(200, {"link_id": "l1", "kind": "rotate" if "account_id" in body else "credentials", "state": "pending",
+                                    "url": "https://console.drums.run/connect/app/" + "t" * 43})
+        if path.startswith("/v1/app-accounts/links/") and method == "GET":
+            return self._send(200, {"link_id": parts[3], "state": "received", "account_id": "a1"})
+        if path == "/v1/app-accounts/managed" and method == "POST":
+            return self._send(200, {"link_id": "m1", "kind": "managed", "app": body["app"], "state": "pending"})
         # ---- api keys
         if path == "/v1/api-keys" and method == "GET":
             return self._send(200, {"items": [{"id": "k1", "name": "ci", "prefix": "drums_sk_abc", "scopes": ["runs:read"]}]})
@@ -204,7 +214,7 @@ class GatewayTests(unittest.TestCase):
         with open(TOOLS_JSON) as f:
             want = json.load(f)["tools"]
         got = self.rpc(self.srv, "tools/list")["result"]["tools"]
-        self.assertEqual(len(got), 36)
+        self.assertEqual(len(got), 40)
         self.assertEqual([t["name"] for t in got], [t["name"] for t in want])
         for g, w in zip(got, want):
             self.assertEqual(g["description"], w["description"])
@@ -228,7 +238,7 @@ class GatewayTests(unittest.TestCase):
         # initialize and tools/list are answered from mcp_tools.json: no request reaches the gateway
         srv = mcp.Server(drums.Client("https://beta.drums.run/gw", TOKEN))
         self.assertEqual(self.rpc(srv, "initialize")["result"]["serverInfo"]["name"], "drums")
-        self.assertEqual(len(self.rpc(srv, "tools/list")["result"]["tools"]), 36)
+        self.assertEqual(len(self.rpc(srv, "tools/list")["result"]["tools"]), 40)
         self.assertEqual(FakeGateway.calls, [])
         # the Server never gets a client that would send the token over plain http off loopback
         with self.assertRaises(drums.InsecureTransport) as cm:
@@ -368,12 +378,31 @@ class GatewayTests(unittest.TestCase):
         res, out = self.tool("read_audit_log", {"action": "mcp", "limit": 10, "cursor": "n1"})
         self.assertEqual(self.last()[1], "/v1/audit?action=mcp&limit=10&cursor=n1")
 
+    def test_app_account_tools_send_metadata_only(self):
+        res, out = self.tool("list_app_accounts")
+        self.assertEqual(self.last()[:2], ("GET", "/v1/app-accounts"))
+        self.assertEqual(out["app_accounts"][0]["limit"], 3)
+        res, out = self.tool("request_app_credentials", {"app": "figma", "label": "Design QA 1"})
+        self.assertEqual(self.last()[:3], ("POST", "/v1/app-accounts/links", {"app": "figma", "label": "Design QA 1"}))
+        self.assertTrue(out["url"].startswith("https://console.drums.run/connect/app/"))
+        res, out = self.tool("request_app_credentials", {"account_id": "00000000-0000-4000-8000-000000000001"})
+        self.assertEqual(self.last()[2], {"account_id": "00000000-0000-4000-8000-000000000001"})
+        n = len(FakeGateway.calls)
+        res, out = self.tool("request_app_credentials", {"label": "x"})
+        self.assertTrue(res["isError"])
+        self.assertEqual(len(FakeGateway.calls), n)                 # refused before any request
+        res, out = self.tool("get_app_credentials_request", {"link_id": "00000000-0000-4000-8000-0000000000aa"})
+        self.assertEqual(self.last()[:2], ("GET", "/v1/app-accounts/links/00000000-0000-4000-8000-0000000000aa"))
+        self.assertEqual(out["state"], "received")
+        res, out = self.tool("request_managed_account", {"app": "figma", "note": "two seats"})
+        self.assertEqual(self.last()[:3], ("POST", "/v1/app-accounts/managed", {"app": "figma", "note": "two seats"}))
+
     def test_gateway_only_tools_against_a_plain_drumsd(self):
         FakeGateway.no_runs = True
         for name, args in (("list_runs", {}), ("create_run", {"spec": {}}), ("get_run", {"run_id": "r1"}), ("list_evaluations", {}),
                            ("create_evaluation", {"spec": {}}), ("get_evaluation", {"run_id": "r1"}), ("list_api_keys", {}),
                            ("create_api_key", {"name": "a", "scopes": ["runs:read"]}), ("revoke_api_key", {"key_id": "k", "confirm": True}),
-                           ("read_audit_log", {})):
+                           ("read_audit_log", {}), ("list_app_accounts", {}), ("request_managed_account", {"app": "figma"})):
             res, out = self.tool(name, args)
             self.assertTrue(res["isError"], name)
             self.assertEqual(out, "not available on this server (needs the Drums gateway)", name)

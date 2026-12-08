@@ -3,6 +3,16 @@
 All notable changes to the `drums` Python SDK. The SDK talks to drumsd over its HTTP API; the drumsd version each
 SDK version was built against is noted where it matters.
 
+## Unreleased
+
+### Added
+
+- MCP tools for app accounts (logins for apps behind a sign-in): `list_app_accounts`, `request_app_credentials` (a
+  single-use secure entry link on the console; an owner or admin enters the credentials there and their browser
+  encrypts them, so no secret passes through the SDK or the MCP client), `get_app_credentials_request` and
+  `request_managed_account`. They call the gateway's `/v1/app-accounts` routes; against a plain drumsd they answer
+  "not available on this server".
+
 ## 0.5.0 - 2026-12-08
 
 The `drums` command line now drives the Drums console: projects, tasks, evaluations and training runs, with a
