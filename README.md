@@ -356,7 +356,9 @@ drums models add org/name [--revision main]
 (one environment, one verifier, tasks with an OSWorld `osworld_task` or a `body`): it reuses an environment or verifier
 version that matches and adds the next version otherwise, creates the tasks the project lacks, leaves a task with the
 same key and content alone, and reports a task whose key exists with other content as a conflict (the API cannot edit
-a task). Training runs on your own compute: `train start` and `train get` print the run's `rl-config.toml` and the
+a task). A held-out task's key is sealed by the console, so once the project has held-out tasks, the held-out tasks of
+the file are not sent again unless you pass `--held-out` (a held-out key that exists is refused, and refusals pause
+task creation in the project). Training runs on your own compute: `train start` and `train get` print the run's `rl-config.toml` and the
 commands to run, the same the console shows on the run's page.
 
 Every command takes `--json`: stdout then holds one JSON document (errors too, as `{"error": {...}}`) and messages go

@@ -130,11 +130,15 @@ class Fake(BaseHTTPRequestHandler):
             return self._reply(200, {"items": rows})
         if rest == "/p1/tasks":
             if method == "POST":
+                if any(t["key"] == body["key"] for t in st["tasks"]):
+                    st["held_out_refusals"] = st.get("held_out_refusals", 0) + 1
+                    return self._err(409, "invalid_state", "This task was not created: it crosses the project's held-out line.")
                 row = {"id": str(uuid.uuid4()), "status": "draft", **{k: body[k] for k in ("key", "split", "environment_id", "verifier_id")},
                        "body_sha256": None if body["split"] == "held_out" else console.task_body_sha256(body["body"])}
                 st["tasks"].append(row)
                 return self._reply(201, row)
-            items = st["tasks"]
+            # like the console (D29): a held-out task's key and content hash are sealed in every list
+            items = [{**t, "key": None, "body_sha256": None, "sealed": True} if t["split"] == "held_out" else t for t in st["tasks"]]
             start = int((q.get("cursor") or ["0"])[0])
             page = items[start:start + 2]
             return self._reply(200, {"items": page, "next_cursor": str(start + 2) if start + 2 < len(items) else None})
@@ -420,11 +424,16 @@ class TasksAdd(Base):
         self.assertEqual(self.writes(), [])
         rc, out, err = self.run_cli(["tasks", "add", f, "--project", "p1", "--json"])
         self.assertEqual(rc, 0, err)
-        self.assertEqual(json.loads(out)["counts"], {"created": 3, "unchanged": 0, "conflict": 0, "skipped": 0})
+        self.assertEqual(json.loads(out)["counts"], {"created": 3, "unchanged": 0, "conflict": 0, "skipped": 0, "held_back": 0})
         self.assertEqual(len(Fake.st["envs"]), 1)
         rc, out, err = self.run_cli(["tasks", "add", f, "--project", "p1"])
         self.assertEqual(rc, 0, err)
-        self.assertIn("created 0, unchanged 3", out)       # the third task's page comes through the cursor
+        # the held-out task is sealed in the list, so it is not sent again (a re-post would count toward the pause)
+        self.assertIn("created 0, unchanged 2, conflicts 0, skipped 0, held-out not sent 1", out)
+        self.assertEqual(Fake.st.get("held_out_refusals", 0), 0)
+        rc, out, _ = self.run_cli(["tasks", "add", f, "--project", "p1", "--held-out"])
+        self.assertEqual(rc, 1)
+        self.assertEqual(Fake.st["held_out_refusals"], 1)
         changed = copy.deepcopy(TASKS_JSON)
         changed["tasks"][0]["osworld_task"]["instruction"] = "Something else."
         changed["verifier"]["spec"] = {"verifier": "drums_t6", "function": "check2"}

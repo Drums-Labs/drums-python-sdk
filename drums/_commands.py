@@ -473,8 +473,14 @@ def cmd_tasks_add(ctx: Ctx) -> int:
         ids[what] = made["id"]
         line({"kind": what, "name": f"{made.get('name')} v{made.get('version')}", "action": "created", "detail": why, "id": made["id"]})
 
-    by_key = {t.get("key"): t for t in all_tasks(ctx, client)}
-    counts = {"created": 0, "unchanged": 0, "conflict": 0, "skipped": 0}
+    rows = all_tasks(ctx, client)
+    by_key = {t.get("key"): t for t in rows if t.get("key")}
+    # The console seals a held-out task's key and content (D29), so whether a held-out task of the file is already in
+    # the project cannot be seen. Posting one that exists is refused and counts toward the project's pause on task
+    # creation, so held-out tasks are sent only while the project has none, or when --held-out says to.
+    sealed = sum(1 for t in rows if t.get("split") == "held_out" and not t.get("key"))
+    hold_held_out = sealed > 0 and not getattr(a, "held_out", False)
+    counts = {"created": 0, "unchanged": 0, "conflict": 0, "skipped": 0, "held_back": 0}
     env_id, ver_id = ids.get("environment"), ids.get("verifier")
     bound = env_id is not None and ver_id is not None
     for task in plan["tasks"]:
@@ -485,6 +491,11 @@ def cmd_tasks_add(ctx: Ctx) -> int:
             line({"kind": "task", "name": name, "action": "skipped", "detail": problem})
             continue
         existing = by_key.get(task["key"])
+        if existing is None and task["split"] == "held_out" and hold_held_out:
+            counts["held_back"] += 1
+            line({"kind": "task", "name": name, "action": "not sent",
+                  "detail": f"the project has {sealed} sealed held-out task(s) and cannot show whether this one is among them; pass --held-out to send it"})
+            continue
         action, reason = classify_task(existing, task, env_id if bound else None, ver_id if bound else None)
         if action != "create":
             counts["conflict" if action == "conflict" else "unchanged"] += 1
@@ -510,7 +521,8 @@ def cmd_tasks_add(ctx: Ctx) -> int:
         counts["created"] += 1
         line({"kind": "task", "name": name, "action": "created", "detail": made.get("status"), "id": made.get("id")})
     verb = "would create" if ctx.dry_run else "created"
-    ctx.say(f"summary  {verb} {counts['created']}, unchanged {counts['unchanged']}, conflicts {counts['conflict']}, skipped {counts['skipped']}")
+    ctx.say(f"summary  {verb} {counts['created']}, unchanged {counts['unchanged']}, conflicts {counts['conflict']}, skipped {counts['skipped']}"
+            + (f", held-out not sent {counts['held_back']}" if counts["held_back"] else ""))
     if counts["created"] and not ctx.dry_run:
         ctx.say(f"note  {DRAFT_NOTE}")
     ctx.emit({"dry_run": ctx.dry_run, "counts": counts, "records": records})
@@ -786,6 +798,8 @@ def add_commands(sub) -> None:
     p.add_argument("file", help="tasks.json: {environment, verifier, tasks:[{key, title, split, family?, seed?, osworld_task|body, expected?}]}")
     p.add_argument("--task", action="append", metavar="KEY", help="only this task key (repeatable)")
     p.add_argument("--split", choices=SPLITS)
+    p.add_argument("--held-out", action="store_true",
+                   help="send held-out tasks even though the project already has sealed ones (a key that exists is refused and counts toward the pause on task creation)")
     p.set_defaults(func=cmd_tasks_add)
 
     _, s = _group(sub, "task-sets", "task set versions")
