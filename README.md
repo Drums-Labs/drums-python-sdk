@@ -298,6 +298,79 @@ with client.run("my-grpo-run", kind="training", task_set=task_set_id, config=cfg
 Runs, evaluations, API keys and the audit log exist on the Drums gateway only; against a plain `drumsd` these
 methods raise `drums.NotFound`. Concepts: [runs and evaluations](https://docs.drums.run/concepts/runs-and-evaluations).
 
+## Command line
+
+`pip install drums-sdk` installs the `drums` command. Besides `drums mcp` and `drums preflight` it drives the console:
+projects, tasks, task sets, evals, training and your own models, through the console's project API.
+
+### Log in
+
+```bash
+drums login                      # prints a URL and a code, opens the browser, waits
+drums login --no-browser         # print the URL only (a remote machine, SSH)
+drums login --base-url https://console.drums.run --workspace my-lab --expires-in-days 7
+drums whoami                     # workspace, role, key prefix, scopes, expiry
+drums logout                     # revokes the key on the server, then removes it here
+```
+
+There is no key to copy and paste. `drums login` starts a device login: open the URL in a browser where you are
+signed in to Drums, check that the page shows the same code as your terminal, pick the workspace, the scopes and how
+long the key lives (30 days by default; a key from `drums login` always expires), and approve. The command then
+receives a new API key made for this login, scoped to that workspace, and stores it. It asks for
+`projects:read`, `projects:write`, `evals:write` and `training:write` unless you pass `--scopes a,b`; you can grant
+fewer in the browser. The request expires after 10 minutes and works once.
+
+Credentials live in `credentials.json` in the platform's config directory: `~/Library/Application Support/drums` on
+macOS, `$XDG_CONFIG_HOME/drums` (or `~/.config/drums`) on Linux, `%APPDATA%\drums` on Windows, or `DRUMS_CONFIG_HOME`.
+The directory is mode 0700 and the file 0600. There is one login per console. Only the key's prefix is ever printed.
+
+`DRUMS_API_KEY` overrides the stored key (CI, scripts); set `DRUMS_WORKSPACE` with it, or pass `--workspace`.
+
+### Commands
+
+```bash
+drums projects list
+drums projects get my-project
+drums projects create --name "Ledger entry" --job "Enter invoices into the ledger" [--target hosted|download|device]
+
+drums tasks list --project my-project [--split train|validation|held_out]
+drums tasks add tasks.json --project my-project [--task KEY] [--split S]   # safe to run again
+drums task-sets versions --project my-project
+
+drums evals open --project my-project --version <task set version id> --base-model qwen3.5-27b [--seeds 3]
+drums evals open --project my-project --version <id> --endpoint-host api.example.com --model my-model --label "My model"
+drums evals list|get <id>|cancel <id> --project my-project
+
+drums train start --project my-project --version <train version id> --base-model <catalogue id> \
+    [--custom-model org/name] [--compute-target own_modal|own_gpu_box] [--desktop-runtime drums_cloud|own_host] \
+    [--steps 64] [--checkpoint-every 1] [--desktops 128] [--hours 8] [--usd 500]
+drums train list|get <id>|cancel <id> --project my-project
+drums train get <id> --project my-project --download-tasks train-tasks.jsonl
+
+drums models list [--base]       # your Hugging Face models; --base: every model evals can use
+drums models add org/name [--revision main]
+```
+
+`--project` defaults to `DRUMS_PROJECT`. `tasks add` reads the task file format of the cookbook's
+[custom desktop task](https://github.com/Drums-Labs/drums-cookbook/tree/main/examples/custom-desktop-task) recipe
+(one environment, one verifier, tasks with an OSWorld `osworld_task` or a `body`): it reuses an environment or verifier
+version that matches and adds the next version otherwise, creates the tasks the project lacks, leaves a task with the
+same key and content alone, and reports a task whose key exists with other content as a conflict (the API cannot edit
+a task). Training runs on your own compute: `train start` and `train get` print the run's `rl-config.toml` and the
+commands to run, the same the console shows on the run's page.
+
+Every command takes `--json`: stdout then holds one JSON document (errors too, as `{"error": {...}}`) and messages go
+to stderr. Every command that writes takes `--dry-run`: it prints the request it would send (method, path, body) and
+sends no write; `tasks add --dry-run` reads the project and lists what it would create.
+
+Exit codes: `0` done; `1` the API refused or could not be reached, or the operation did not fully succeed (`tasks add`
+with conflicts or skipped tasks, a `logout` whose revoke failed); `2` bad arguments, a bad task file, or no
+credentials. An error names the API's code and request id and adds one line on what to do (`drums login` on a 401, the
+missing scope on a 403, `--workspace`/`--project` on a 404, the wait on a 429).
+
+The key is never sent over plain http to a host that is not this machine (`--allow-insecure-http` or
+`DRUMS_ALLOW_INSECURE_HTTP=1` to opt in), and redirects are not followed, so the key is never resent elsewhere.
+
 ## MCP
 
 Drums publishes one MCP server with 36 tools: the workspace (computers, snapshots, tasks, task sets, runs, API keys,
@@ -439,6 +512,10 @@ causes and fixes: [errors](https://docs.drums.run/reference/errors).
 | `DRUMS_ALLOW_INSECURE_HTTP` | SDK, `drums mcp` | `1` sends the token over plain HTTP to a host that is not loopback |
 | `DRUMS_RETRY_MAX_WAIT_S` | SDK, `drums mcp` | seconds a call may spend waiting out 429 replies (default 60; `drums mcp` 10); `0` turns the retries off |
 | `DRUMSD_URL` | SDK | older name for `DRUMS_URL`, read when `DRUMS_URL` is unset |
+| `DRUMS_API_KEY` | `drums` console commands | an API key; overrides the key `drums login` stored |
+| `DRUMS_BASE_URL` | `drums` console commands | the console. Default: the logged-in one, else `https://console.drums.run` |
+| `DRUMS_WORKSPACE`, `DRUMS_PROJECT` | `drums` console commands | default `--workspace` and `--project` |
+| `DRUMS_CONFIG_HOME` | `drums` console commands | where `credentials.json` lives |
 
 `drums.connect(url, token, timeout=900, retry_s=60, check=True, close_on_exit=True, handle_signals=True,
 allow_insecure_http=None, retry=None)` takes the same values as arguments. In CI, store the key in the secret store and expose
