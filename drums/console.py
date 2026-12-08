@@ -70,6 +70,8 @@ class ConsoleError(Exception):
             return "a workspace or project limit refused this; an owner or admin can change it in the console"
         if self.status == 403:
             return "your role or this key does not allow this"
+        if self.status == 404 and self.path.startswith("/api/device/"):
+            return "this console has no device login yet: use a newer console, or create a key in the console and set DRUMS_API_KEY"
         if self.status == 404:
             return "check --workspace and --project (both are slugs) and that the key belongs to this workspace"
         if self.status == 429:

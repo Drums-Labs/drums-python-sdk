@@ -287,6 +287,7 @@ class Login(Base):
         rc, _, err = self.run_cli(["login", "--no-browser"], key=False)
         self.assertEqual(rc, 1)
         self.assertIn("404", err)
+        self.assertIn("no device login yet", err)
 
     def test_env_key_overrides_and_login_says_so(self):
         Fake.st["device_seq"] = [self.approved()]
