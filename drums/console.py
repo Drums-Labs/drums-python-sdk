@@ -137,7 +137,10 @@ def urllib_transport(method: str, url: str, headers: dict, data: bytes | None, t
         with urllib.request.build_opener(_NoRedirect).open(req, timeout=timeout) as r:
             return r.status, dict(r.headers.items()), r.read()
     except urllib.error.HTTPError as e:
-        return e.code, dict((e.headers or {}).items()), e.read()
+        try:
+            return e.code, dict((e.headers or {}).items()), e.read()
+        finally:
+            e.close()
 
 
 def _retry_after(headers: dict) -> float | None:
