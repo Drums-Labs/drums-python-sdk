@@ -483,8 +483,10 @@ class Client:
         self._answered = False
         self._runs: list = []                      # open Run objects, innermost last: creates carry its label
         self.close_on_exit = close_on_exit
+        self._at_exit = False                      # _close_at_exit is registered with atexit (it holds this client)
         if close_on_exit:
             atexit.register(self._close_at_exit)
+            self._at_exit = True
         if handle_signals:
             _install_signal_exit()
 
@@ -496,6 +498,9 @@ class Client:
         if env_id:
             with self._owned_lock:
                 self._owned[env_id] = None
+                if self.close_on_exit and not self._at_exit:     # used again after close(): close this env at exit too
+                    atexit.register(self._close_at_exit)
+                    self._at_exit = True
 
     def _disown(self, env_id):
         with self._owned_lock:
@@ -510,6 +515,16 @@ class Client:
         """Close every env this client created and has not closed (in parallel). Envs that are already gone are
         skipped. Returns [(env_id, error or None)]. Saved states are not deleted here (their leases, or
         fork(keep_state=False), or client.delete_state, take care of them)."""
+        try:
+            return self._close_owned(timeout)
+        finally:
+            # nothing left to close at exit: drop the atexit hook, which holds this client until the process ends
+            with self._owned_lock:
+                if self._at_exit and not self._owned:
+                    atexit.unregister(self._close_at_exit)
+                    self._at_exit = False
+
+    def _close_owned(self, timeout: float) -> list:
         ids = self.owned_envs()
         if not ids:
             return []

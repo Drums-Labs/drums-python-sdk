@@ -552,6 +552,24 @@ class ClientTests(unittest.TestCase):
         self.assertEqual([x[:2] for x in Fake.calls if x[0] == "DELETE"], [("DELETE", "/v1/slots/s100")])
         self.assertEqual(c2.owned_envs(), [])
 
+    def test_a_closed_client_is_not_kept_alive_by_its_atexit_hook(self):
+        # issue 21: atexit held a bound method of every close_on_exit client, so a closed client was never collected
+        import gc
+        import weakref
+        c = drums.connect(self.url, TOKEN, retry_s=1, close_on_exit=True, handle_signals=False)
+        c.create()
+        c.close()
+        c.create()                                  # reused after close(): this env must still be closed at exit
+        ref = weakref.ref(c)
+        del c
+        gc.collect()
+        self.assertIsNotNone(ref(), "a client with an open env stays registered for exit")
+        Fake.calls.clear()
+        ref()._close_at_exit()
+        self.assertEqual([x[:2] for x in Fake.calls if x[0] == "DELETE"], [("DELETE", "/v1/slots/s100")])
+        gc.collect()
+        self.assertIsNone(ref(), "once closed, nothing holds the client")
+
     def test_a_killed_trainer_closes_its_envs_on_sigterm_and_exit(self):
         import subprocess
         import textwrap
