@@ -3,10 +3,20 @@
 All notable changes to the `drums` Python SDK. The SDK talks to drumsd over its HTTP API; the drumsd version each
 SDK version was built against is noted where it matters.
 
-## Unreleased
+## 0.5.0 - 2026-12-08
+
+The `drums` command line now drives the Drums console: projects, tasks, evaluations and training runs, with a
+browser login. Minor version: new commands and one new error class; nothing is removed.
 
 ### Added
 
+- **`drums` drives the console.** `drums login` (device login: approve in the browser; a new scoped key that always
+  expires, 30 days by default, is stored in `credentials.json`, mode 0600, in the platform's config directory),
+  `logout` (revokes the key, then removes it), `whoami`; `projects list|get|create`; `tasks list|add` (the cookbook's
+  task file format, safe to run again); `task-sets versions`; `evals open|list|get|cancel`; `train start|list|get|cancel`
+  (training on your own compute: prints the run's `rl-config.toml` and commands); `models list|add` (your Hugging Face
+  models). Every command takes `--json`, every command that writes `--dry-run`; exit codes 0/1/2. `DRUMS_API_KEY`
+  overrides the stored key. Needs a console with the device login and the eval and training routes.
 - **`Quarantined`**, a subclass of `Conflict`: the 409 `wrong_state` a quarantined env gives to reset, step, save and
   fork. It carries why the env was quarantined (`reason`) and drumsd's advice (`next`), both sent by drumsd v0.2.1 and
   later, and its message says the env stays quarantined until it is released and reset, or closed. Before, this was a
