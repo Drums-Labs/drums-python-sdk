@@ -2,7 +2,7 @@
   "name": "drums",
   "displayName": "Drums",
   "description": "Train and evaluate computer-use agents on Drums: projects, task sets with checkers, held-out evaluations, managed training, deployments, endpoint keys and model downloads, plus isolated desktops (GUI, shell, files, verify, fork, reset), all through the Drums MCP server.",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "author": {
     "name": "Drums Labs",
     "url": "https://drums.run"

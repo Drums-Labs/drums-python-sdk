@@ -388,6 +388,17 @@ class ExplainTests(unittest.TestCase):
         self.assertIn("does not serve this route yet", explain(ConsoleError(404, "No such API route.", "not_found"), t))
         self.assertIn("project slug", explain(ConsoleError(404, "project not found", "not_found"), t))
 
+    def test_a_refusal_that_says_its_fix_says_it_once(self):
+        from drums._console_tools import explain
+        from drums.console import ConsoleError
+        msg = "this API key lacks members:read; make a key with it in Settings > API keys or run `drums login --scopes members:read`."
+        e = ConsoleError(403, msg, "forbidden", details={"scope": "members:read"})
+        line = explain(e, {"name": "list_members"})
+        self.assertNotIn("Fix:", line)
+        self.assertEqual(line.count("make a key"), 1)
+        e2 = ConsoleError(403, "forbidden", "forbidden", details={"scope": "members:read"})
+        self.assertIn("Fix: this key lacks the scope members:read", explain(e2, {"name": "list_members"}))
+
 
 if __name__ == "__main__":
     unittest.main()

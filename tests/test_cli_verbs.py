@@ -77,6 +77,16 @@ class VerbTests(unittest.TestCase):
         (["train", "show", U], "GET", f"{P}/training-runs/{U}", None),
         (["train", "episodes", U, "--steps", "3"], "GET", f"{P}/training-runs/{U}/episodes", None),
         (["train", "recording", U, "--off"], "PATCH", f"{P}/training-runs/{U}/recording", {"record_episodes": False}),
+        (["train", "monitor", U, "--kind", "terminal_shortcut", "--status", "open"], "GET", f"{P}/training-runs/{U}/monitor", None),
+        (["train", "monitor-set", U, "--auto-fix", "notify", "--analysis-budget-usd", "2", "--notify-email", "false",
+          "--cancel-at-budget-share", "none", "--terminal-allowed-family", "shell"], "PATCH", f"{P}/training-runs/{U}/monitor",
+         {"auto_fix": "notify", "analysis_budget_usd": 2.0, "notify_email": False, "cancel_at_budget_share": None,
+          "terminal_allowed_families": ["shell"]}),
+        (["train", "ack", U, V], "POST", f"{P}/training-runs/{U}/monitor/findings/{V}/ack", {}),
+        (["train", "dismiss", U, V], "POST", f"{P}/training-runs/{U}/monitor/findings/{V}/dismiss", {}),
+        (["train", "apply", U, V, "--yes"], "POST", f"{P}/training-runs/{U}/monitor/findings/{V}/apply", {}),
+        (["train", "report", U, "--base-report", U, "--trained-report", V], "GET", f"{P}/training-runs/{U}/report", None),
+        (["evals", "monitor", U, "--kind", "endpoint_errors"], "GET", f"{P}/eval-reports/{U}/monitor", None),
         (["deploy", "list"], "GET", f"{P}/deployments", None),
         (["deploy", "show", U], "GET", f"{P}/deployments/{U}", None),
         (["deploy", "create", "--name", "prod", "--checkpoint", U], "POST", f"{P}/deployments",
@@ -331,7 +341,7 @@ class VerbTests(unittest.TestCase):
         self.assertEqual(Fake.log, [])
         code, out, err = self.run_cli("tool", "--list", "--json")
         self.assertEqual(code, 0, err)
-        self.assertEqual(len(json.loads(out)["items"]), 110)
+        self.assertEqual(len(json.loads(out)["items"]), 117)
 
     def test_every_console_tool_has_a_named_verb(self):
         named = {t for _, _, t, _, _ in _verbs.VERBS if t}

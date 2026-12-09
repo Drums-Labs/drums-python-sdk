@@ -3,6 +3,26 @@
 All notable changes to the `drums` Python SDK. The SDK talks to drumsd over its HTTP API; the drumsd version each
 SDK version was built against is noted where it matters.
 
+## 0.6.1 - 2026-12-09
+
+The run monitor and run report reach agents. Patch version: new tools and commands, nothing removed or changed.
+
+### Added
+
+- **MCP: 117 tools** (catalogue 0.5, the same on the gateway's `/gw/mcp`). `get_training_run_monitor` (settings,
+  findings with evidence and proposals, filtered by `kind` and `status`), `update_training_run_monitor` (auto-fix
+  off, notify or safe; analysis budget; notifications; cancel at a budget share; families where a terminal is fine),
+  `ack_monitor_finding`, `dismiss_monitor_finding`, `apply_monitor_finding` (safe proposals only; needs
+  `confirm: true`), `get_training_run_report` (JSON with its Markdown), and `get_eval_report_monitor` (read-only).
+  `list_base_models` says what Drums has tested on each model; `export_task_set_version` takes a validation version
+  too. The agent-flow resource and the `train_and_deploy` prompt use the monitor.
+- **CLI:** `drums train monitor|monitor-set|ack|dismiss|apply|report` and `drums evals monitor`.
+- **Plugin 0.6.1:** the drums-train-and-deploy skill reads the run monitor and ends with the run report.
+
+### Fixed
+
+- An error whose console message already says how to fix it no longer repeats the fix.
+
 ## 0.6.0 - 2026-12-09
 
 Everything you can do in the console, an agent can do through `drums mcp` and the `drums` command: the whole path from

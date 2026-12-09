@@ -368,6 +368,11 @@ drums evals watch|show|attempt <id>          drums evals compare <base report> <
 drums train create --managed --version TRAIN --validation-version VAL --heldout-version HELD --base-model M [--gpu-cap-usd 150]
 drums train create ...                       # without --managed: = train start (your compute)
 drums train watch|show|episodes|recording <run>
+drums train monitor <run> [--kind K] [--status S]  # what the run monitor found, with evidence and proposals
+drums train monitor-set <run> --auto-fix off|notify|safe [--analysis-budget-usd N] [--cancel-at-budget-share 0.5-1|none]
+drums train ack|dismiss <run> <finding>      drums train apply <run> <finding> --yes   # safe proposals only
+drums train report <run> [--base-report B --trained-report T]   # Markdown; --json for all of it
+drums evals monitor <report> [--kind K]      # what the monitor finds in an evaluation (read-only)
 
 drums deploy list|show|create|watch|stop|try
 drums keys list|create|revoke                # API keys (needs keys:admin)
@@ -422,8 +427,8 @@ The key is never sent over plain http to a host that is not this machine (`--all
 
 ## MCP
 
-Drums publishes one MCP server with 110 tools in three layers: the console (projects, environments, verifiers, tasks,
-task set versions, evaluations, training on your compute or Drums GPUs, deployments, endpoint keys, model downloads,
+Drums publishes one MCP server with 117 tools in three layers: the console (projects, environments, verifiers, tasks,
+task set versions, evaluations, training on your compute or Drums GPUs, the run monitor and run report, deployments, endpoint keys, model downloads,
 task families, members, secret references, usage, limits, billing caps), the workspace (computers, snapshots,
 tasks, task sets, runs, API keys, audit log, app accounts) and the desktop itself (GUI, screenshot, shell, files,
 verify, fork, reset). Anything you can do in the console, an agent can do through these tools. It also serves four

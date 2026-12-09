@@ -1,6 +1,6 @@
 {
-  "$comment": "Canonical Drums MCP tool list, catalogue 0.4. Both servers (gateway /gw/mcp in TypeScript, `drums mcp` stdio in Python) load this file verbatim and must list exactly these tools with exactly these inputSchemas; the copies in Drums-Labs/drums (services/gateway/src/mcp/tools.json) and Drums-Labs/drums-python-sdk (drums/mcp_tools.json) are byte-identical. `scope` is the API-key scope the tool needs (null: any key); `destructive` tools require `confirm: true`; `layer` is workspace (gateway /v1), console (the console API, described by `http`: path parameters in braces come from the arguments, {workspace} from the key, `query` and `body` name the arguments sent, `paginate` is server (limit and cursor go to the route) or client (the server pages the route's items with limit and an offset cursor)) or desktop. `gate` names a feature a workspace may not have yet; `handler` names a tool with its own code in both servers. Desktop tools take `computer_id` (the Python server fills it from --env when bound).",
-  "version": "0.4",
+  "$comment": "Canonical Drums MCP tool list, catalogue 0.5. Both servers (gateway /gw/mcp in TypeScript, `drums mcp` stdio in Python) load this file verbatim and must list exactly these tools with exactly these inputSchemas; the copies in Drums-Labs/drums (services/gateway/src/mcp/tools.json) and Drums-Labs/drums-python-sdk (drums/mcp_tools.json) are byte-identical. `scope` is the API-key scope the tool needs (null: any key); `destructive` tools require `confirm: true`; `layer` is workspace (gateway /v1), console (the console API, described by `http`: path parameters in braces come from the arguments, {workspace} from the key, `query` and `body` name the arguments sent, `paginate` is server (limit and cursor go to the route) or client (the server pages the route's items with limit and an offset cursor)) or desktop. `gate` names a feature a workspace may not have yet; `handler` names a tool with its own code in both servers. Desktop tools take `computer_id` (the Python server fills it from --env when bound).",
+  "version": "0.5",
   "tools": [
     {
       "name": "list_templates",
@@ -1478,7 +1478,7 @@
       "name": "export_task_set_version",
       "layer": "console",
       "scope": "projects:read",
-      "description": "Export a frozen train version as tasks.jsonl (one task per line) for a trainer on your own compute. Refused (409) with each task's reason when it cannot be exported. Held-out versions are never exported.",
+      "description": "Export a frozen train or validation version as tasks.jsonl (one task per line) for a trainer on your own compute. Refused (409) with each task's reason when it cannot be exported. Held-out versions are never exported.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1683,6 +1683,53 @@
         "path": "/api/w/{workspace}/projects/{project}/eval-reports/{report_id}/attempts/{task_id}/{seed}",
         "query": [
           "after"
+        ]
+      }
+    },
+    {
+      "name": "get_eval_report_monitor",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "What the monitor finds in an evaluation report (endpoint errors, desktop setup failures, checker disagreement, actions after success, terminal shortcuts), with evidence per attempt. Computed when read; read-only (nothing to ack or apply). Filter with kind.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "report_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The evaluation report id (a UUID)."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "reward_val_divergence",
+              "turn_cap_jump",
+              "terminal_shortcut",
+              "actions_after_success",
+              "endpoint_errors",
+              "desktop_setup_failure",
+              "checker_disagreement",
+              "budget_burn"
+            ]
+          }
+        },
+        "required": [
+          "project",
+          "report_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/eval-reports/{report_id}/monitor",
+        "query": [
+          "kind"
         ]
       }
     },
@@ -2040,6 +2087,301 @@
         "path": "/api/w/{workspace}/projects/{project}/training-runs/{run_id}/recording",
         "body": [
           "record_episodes"
+        ]
+      }
+    },
+    {
+      "name": "get_training_run_monitor",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "Read what the run monitor found in a training run: its settings (auto_fix off, notify or safe; analysis budget; notifications), the analysis cost so far, and the findings, newest first. Each finding has a kind (reward_val_divergence, turn_cap_jump, terminal_shortcut, actions_after_success, endpoint_errors, desktop_setup_failure, checker_disagreement, budget_burn), a severity, a plain summary, evidence (episodes, steps, frames) and, when it has one, a proposal with a diff and safe: true or false. Filter with kind and status. Check it while watch_training_run runs.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The training run id (a UUID)."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "reward_val_divergence",
+              "turn_cap_jump",
+              "terminal_shortcut",
+              "actions_after_success",
+              "endpoint_errors",
+              "desktop_setup_failure",
+              "checker_disagreement",
+              "budget_burn"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "acked",
+              "applied",
+              "dismissed"
+            ]
+          }
+        },
+        "required": [
+          "project",
+          "run_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/training-runs/{run_id}/monitor",
+        "query": [
+          "kind",
+          "status"
+        ]
+      }
+    },
+    {
+      "name": "update_training_run_monitor",
+      "layer": "console",
+      "scope": "training:write",
+      "description": "Change a training run's monitor settings. auto_fix: off, notify (findings only) or safe (the monitor may cancel, lower eval concurrency, warm the endpoint or retry infrastructure attempts on its own; a config change always waits for the user). analysis_budget_usd caps the monitor's own model calls (at most 50). cancel_at_budget_share (0.5 to 1, or null) cancels the run when that share of its limit is spent without validation improving. terminal_allowed_families lists task families where solving through a terminal is fine. Ask the user before turning on safe or a cancel share. Example: {\"auto_fix\": \"notify\", \"analysis_budget_usd\": 2}.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The training run id (a UUID)."
+          },
+          "auto_fix": {
+            "type": "string",
+            "enum": [
+              "off",
+              "notify",
+              "safe"
+            ]
+          },
+          "analysis_budget_usd": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "notify_banner": {
+            "type": "boolean"
+          },
+          "notify_email": {
+            "type": "boolean"
+          },
+          "cancel_at_budget_share": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0.5,
+            "maximum": 1
+          },
+          "terminal_allowed_families": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "project",
+          "run_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "PATCH",
+        "path": "/api/w/{workspace}/projects/{project}/training-runs/{run_id}/monitor",
+        "body": [
+          "auto_fix",
+          "analysis_budget_usd",
+          "notify_banner",
+          "notify_email",
+          "cancel_at_budget_share",
+          "terminal_allowed_families"
+        ]
+      }
+    },
+    {
+      "name": "ack_monitor_finding",
+      "layer": "console",
+      "scope": "training:write",
+      "description": "Mark a run monitor finding as seen (status acked). Changes nothing in the run.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The training run id (a UUID)."
+          },
+          "finding_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The finding id (from get_training_run_monitor)."
+          }
+        },
+        "required": [
+          "project",
+          "run_id",
+          "finding_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects/{project}/training-runs/{run_id}/monitor/findings/{finding_id}/ack"
+      }
+    },
+    {
+      "name": "dismiss_monitor_finding",
+      "layer": "console",
+      "scope": "training:write",
+      "description": "Dismiss a run monitor finding (status dismissed), for a finding that is not a problem for this run. Changes nothing in the run.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The training run id (a UUID)."
+          },
+          "finding_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The finding id (from get_training_run_monitor)."
+          }
+        },
+        "required": [
+          "project",
+          "run_id",
+          "finding_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects/{project}/training-runs/{run_id}/monitor/findings/{finding_id}/dismiss"
+      }
+    },
+    {
+      "name": "apply_monitor_finding",
+      "layer": "console",
+      "scope": "training:write",
+      "destructive": true,
+      "description": "Apply a finding's proposal. Only safe actions run (cancel the run, lower eval concurrency, warm the endpoint, retry infrastructure attempts); a config change, or anything touching a checkpoint rule, the held-out set or the grader, is refused (403 needs_approval) and is for the user to make for the next run. Destructive (it can cancel the run): needs confirm: true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The training run id (a UUID)."
+          },
+          "finding_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The finding id (from get_training_run_monitor)."
+          },
+          "confirm": {
+            "type": "boolean",
+            "const": true,
+            "description": "Must be true. Tell the user what this stops or deletes, and get their go-ahead, before calling."
+          }
+        },
+        "required": [
+          "project",
+          "run_id",
+          "finding_id",
+          "confirm"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects/{project}/training-runs/{run_id}/monitor/findings/{finding_id}/apply"
+      }
+    },
+    {
+      "name": "get_training_run_report",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "The training run report in plain language: what ran, what it cost, what the monitor found, the checkpoint kept and, given the base and trained held-out evaluation reports (both completed), the comparison. The reply has the report as JSON and as Markdown (markdown) to show the user.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The training run id (a UUID)."
+          },
+          "base_report": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The base model's held-out evaluation report id."
+          },
+          "trained_report": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The trained model's held-out evaluation report id."
+          }
+        },
+        "required": [
+          "project",
+          "run_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/training-runs/{run_id}/report",
+        "query": [
+          "base_report",
+          "trained_report"
         ]
       }
     },
@@ -2424,7 +2766,7 @@
       "name": "list_base_models",
       "layer": "console",
       "scope": "projects:read",
-      "description": "Base models the workspace can evaluate or train: the platform's and its own. Use an id as subject.base_model_id of create_eval_report and a model id as base_model of start_training_run.",
+      "description": "Base models the workspace can evaluate or train: the platform's catalog and its own. Each has its licence, size, modalities, whether training is allowed, and notes on what Drums has tested on it (\"Tested: ...\" or \"Not yet tested ...\"). Use an id as subject.base_model_id of create_eval_report and a slug as base_model of start_training_run.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3508,7 +3850,7 @@
       "title": "Drums for agents: the whole flow",
       "mimeType": "text/markdown",
       "description": "Task set to eval to training to deployment to key to download, tool by tool.",
-      "text": "# Drums for agents: the whole flow\n\nA key (Authorization: Bearer drums_sk_...) acts as its owner within its scopes. Call `whoami` first.\n\n1. Project: `list_projects` or `create_project` (the job the model should learn and where it goes).\n2. Tasks: `create_environment`, `create_verifier`, then `create_project_task` per task with a reference solution in\n   body.expected.gold_actions. Each task starts as draft; the worker checks it (reference passes, doing nothing fails,\n   the passing end state scores the same five more times) and it becomes ready. Read drums://docs/task-format.\n3. Freeze: `freeze_task_set_version` once per split (train, validation, held_out). Only frozen versions are evaluated or\n   trained on.\n4. Baseline: `create_eval_report` on the held-out version with the base model, then `watch_eval_report` until done.\n5. Train: `start_training_run` with compute_target drums_managed (Drums GPUs) or own_modal / own_gpu_box (your compute),\n   then `watch_training_run`. Watch `list_training_episodes` for shortcuts.\n6. Deploy: a Drums GPUs run deploys its best checkpoint itself (deployment_id in get_training_run); otherwise\n   `create_deployment`, then `watch_deployment` until live.\n7. Key: `create_endpoint_key` (shown once; give it to the user) for calling the endpoint.\n8. Download: `list_model_exports`, then `get_model_download` for one-hour links with sha256s.\n9. Measure: `compare_reports` on the base and trained held-out reports. Claim a gain only when the intervals do not\n   overlap. Read drums://docs/training-lessons.\n\nAt any point `get_training_readiness` says where the project stands and the next step.\n\nLong operations return an id at once; the watch_ tools wait up to 50 s and say done: true at the end. Destructive tools\n(cancel, stop, revoke, delete, retire, rotate, restart) need confirm: true: tell the user first.\nErrors say what to fix: a 403 names the scope the key lacks; \"pending the managed training release\" means Drums GPUs are\nnot switched on for this workspace yet.\n"
+      "text": "# Drums for agents: the whole flow\n\nA key (Authorization: Bearer drums_sk_...) acts as its owner within its scopes. Call `whoami` first.\n\n1. Project: `list_projects` or `create_project` (the job the model should learn and where it goes).\n2. Tasks: `create_environment`, `create_verifier`, then `create_project_task` per task with a reference solution in\n   body.expected.gold_actions. Each task starts as draft; the worker checks it (reference passes, doing nothing fails,\n   the passing end state scores the same five more times) and it becomes ready. Read drums://docs/task-format.\n3. Freeze: `freeze_task_set_version` once per split (train, validation, held_out). Only frozen versions are evaluated or\n   trained on.\n4. Baseline: `create_eval_report` on the held-out version with the base model, then `watch_eval_report` until done.\n5. Train: `start_training_run` with compute_target drums_managed (Drums GPUs) or own_modal / own_gpu_box (your compute),\n   then `watch_training_run`. Check `get_training_run_monitor` for findings (shortcuts, reward up while\n   validation falls, endpoint errors) and `list_training_episodes` for the episodes behind them.\n6. Deploy: a Drums GPUs run deploys its best checkpoint itself (deployment_id in get_training_run); otherwise\n   `create_deployment`, then `watch_deployment` until live.\n7. Key: `create_endpoint_key` (shown once; give it to the user) for calling the endpoint.\n8. Download: `list_model_exports`, then `get_model_download` for one-hour links with sha256s.\n9. Measure: `compare_reports` on the base and trained held-out reports. Claim a gain only when the intervals do not\n   overlap. `get_training_run_report` gives the\n   whole run in plain language. Read drums://docs/training-lessons.\n\nAt any point `get_training_readiness` says where the project stands and the next step.\n\nLong operations return an id at once; the watch_ tools wait up to 50 s and say done: true at the end. Destructive tools\n(cancel, stop, revoke, delete, retire, rotate, restart) need confirm: true: tell the user first.\nErrors say what to fix: a 403 names the scope the key lacks; \"pending the managed training release\" means Drums GPUs are\nnot switched on for this workspace yet.\n"
     },
     {
       "uri": "drums://docs/task-format",
@@ -3532,7 +3874,7 @@
       "title": "API key scopes by tool",
       "mimeType": "text/markdown",
       "description": "The scope each tool needs, and which tools are destructive.",
-      "text": "# API key scopes by tool\n\n| Tool | Scope |\n|---|---|\n| list_templates | computers:read |\n| list_computers | computers:read |\n| create_computer | computers:write |\n| get_computer | computers:read |\n| destroy_computer | computers:write (destructive: confirm) |\n| list_snapshots | computers:read |\n| create_snapshot | computers:write |\n| delete_snapshot | computers:write (destructive: confirm) |\n| list_tasks | computers:read |\n| get_task | computers:read |\n| list_task_sets | computers:read |\n| get_task_set | computers:read |\n| list_runs | runs:read |\n| create_run | runs:write |\n| get_run | runs:read |\n| list_evaluations | runs:read |\n| create_evaluation | runs:write |\n| get_evaluation | runs:read |\n| list_api_keys | keys:admin |\n| create_api_key | keys:admin |\n| revoke_api_key | keys:admin (destructive: confirm) |\n| read_audit_log | audit:read |\n| list_projects | projects:read |\n| get_project | projects:read |\n| list_task_set_versions | projects:read |\n| list_eval_reports | projects:read |\n| get_eval_report | projects:read |\n| compare_reports | projects:read |\n| list_training_runs | projects:read |\n| list_app_accounts | projects:read |\n| request_app_credentials | projects:write |\n| get_app_credentials_request | projects:read |\n| request_managed_account | projects:write |\n| whoami | any key |\n| create_project | projects:write |\n| update_project | projects:write |\n| archive_project | projects:write |\n| unarchive_project | projects:write |\n| delete_project | projects:write (destructive: confirm) |\n| list_environments | projects:read |\n| create_environment | projects:write |\n| retire_environment | projects:write (destructive: confirm) |\n| list_verifiers | projects:read |\n| create_verifier | projects:write |\n| list_project_tasks | projects:read |\n| get_project_task | projects:read |\n| create_project_task | projects:write |\n| recheck_task | projects:write |\n| get_task_set_version | projects:read |\n| freeze_task_set_version | projects:write |\n| export_task_set_version | projects:read |\n| create_eval_report | evals:write |\n| watch_eval_report | projects:read |\n| cancel_eval_report | evals:write (destructive: confirm) |\n| get_eval_attempt | projects:read |\n| start_training_run | training:write |\n| get_training_run | projects:read |\n| watch_training_run | projects:read |\n| cancel_training_run | training:write (destructive: confirm) |\n| list_training_episodes | projects:read |\n| get_training_episode | projects:read |\n| get_training_episode_frame | projects:read |\n| set_training_recording | training:write |\n| list_deployments | projects:read |\n| get_deployment | projects:read |\n| create_deployment | training:write |\n| watch_deployment | projects:read |\n| stop_deployment | training:write (destructive: confirm) |\n| try_deployment | evals:write |\n| list_endpoint_keys | projects:read |\n| create_endpoint_key | training:write |\n| revoke_endpoint_key | training:write (destructive: confirm) |\n| list_base_models | projects:read |\n| list_custom_models | projects:read |\n| add_custom_model | projects:write |\n| list_model_exports | projects:read |\n| get_model_download | training:write |\n| request_task_family | projects:write |\n| list_task_family_requests | projects:read |\n| get_task_family_request | projects:read |\n| rotate_api_key | keys:admin (destructive: confirm) |\n| list_members | members:read |\n| list_secret_refs | secrets:read |\n| create_secret_ref | secrets:write |\n| delete_secret_ref | secrets:write (destructive: confirm) |\n| get_usage | usage:read |\n| get_billing_balance | billing:read |\n| get_billing_usage | billing:read |\n| get_billing_preferences | billing:read |\n| set_billing_caps | billing:write_caps |\n| set_spend_cap | billing:write_caps |\n| get_episode_settings | projects:read |\n| get_training_readiness | projects:read |\n| cancel_run | runs:write (destructive: confirm) |\n| restart_computer | computers:write (destructive: confirm) |\n| get_limits | usage:read |\n| load_task | computers:write |\n| gui | computers:write |\n| screenshot | computers:read |\n| shell | computers:write |\n| read_file | computers:write |\n| write_file | computers:write |\n| list_dir | computers:write |\n| office_convert | computers:write |\n| spreadsheet_read | computers:write |\n| browser_tabs | computers:write |\n| browser_open | computers:write |\n| verify | computers:write |\n| fork | computers:write |\n| reset | computers:write |\n"
+      "text": "# API key scopes by tool\n\n| Tool | Scope |\n|---|---|\n| list_templates | computers:read |\n| list_computers | computers:read |\n| create_computer | computers:write |\n| get_computer | computers:read |\n| destroy_computer | computers:write (destructive: confirm) |\n| list_snapshots | computers:read |\n| create_snapshot | computers:write |\n| delete_snapshot | computers:write (destructive: confirm) |\n| list_tasks | computers:read |\n| get_task | computers:read |\n| list_task_sets | computers:read |\n| get_task_set | computers:read |\n| list_runs | runs:read |\n| create_run | runs:write |\n| get_run | runs:read |\n| list_evaluations | runs:read |\n| create_evaluation | runs:write |\n| get_evaluation | runs:read |\n| list_api_keys | keys:admin |\n| create_api_key | keys:admin |\n| revoke_api_key | keys:admin (destructive: confirm) |\n| read_audit_log | audit:read |\n| list_projects | projects:read |\n| get_project | projects:read |\n| list_task_set_versions | projects:read |\n| list_eval_reports | projects:read |\n| get_eval_report | projects:read |\n| compare_reports | projects:read |\n| list_training_runs | projects:read |\n| list_app_accounts | projects:read |\n| request_app_credentials | projects:write |\n| get_app_credentials_request | projects:read |\n| request_managed_account | projects:write |\n| whoami | any key |\n| create_project | projects:write |\n| update_project | projects:write |\n| archive_project | projects:write |\n| unarchive_project | projects:write |\n| delete_project | projects:write (destructive: confirm) |\n| list_environments | projects:read |\n| create_environment | projects:write |\n| retire_environment | projects:write (destructive: confirm) |\n| list_verifiers | projects:read |\n| create_verifier | projects:write |\n| list_project_tasks | projects:read |\n| get_project_task | projects:read |\n| create_project_task | projects:write |\n| recheck_task | projects:write |\n| get_task_set_version | projects:read |\n| freeze_task_set_version | projects:write |\n| export_task_set_version | projects:read |\n| create_eval_report | evals:write |\n| watch_eval_report | projects:read |\n| cancel_eval_report | evals:write (destructive: confirm) |\n| get_eval_attempt | projects:read |\n| get_eval_report_monitor | projects:read |\n| start_training_run | training:write |\n| get_training_run | projects:read |\n| watch_training_run | projects:read |\n| cancel_training_run | training:write (destructive: confirm) |\n| list_training_episodes | projects:read |\n| get_training_episode | projects:read |\n| get_training_episode_frame | projects:read |\n| set_training_recording | training:write |\n| get_training_run_monitor | projects:read |\n| update_training_run_monitor | training:write |\n| ack_monitor_finding | training:write |\n| dismiss_monitor_finding | training:write |\n| apply_monitor_finding | training:write (destructive: confirm) |\n| get_training_run_report | projects:read |\n| list_deployments | projects:read |\n| get_deployment | projects:read |\n| create_deployment | training:write |\n| watch_deployment | projects:read |\n| stop_deployment | training:write (destructive: confirm) |\n| try_deployment | evals:write |\n| list_endpoint_keys | projects:read |\n| create_endpoint_key | training:write |\n| revoke_endpoint_key | training:write (destructive: confirm) |\n| list_base_models | projects:read |\n| list_custom_models | projects:read |\n| add_custom_model | projects:write |\n| list_model_exports | projects:read |\n| get_model_download | training:write |\n| request_task_family | projects:write |\n| list_task_family_requests | projects:read |\n| get_task_family_request | projects:read |\n| rotate_api_key | keys:admin (destructive: confirm) |\n| list_members | members:read |\n| list_secret_refs | secrets:read |\n| create_secret_ref | secrets:write |\n| delete_secret_ref | secrets:write (destructive: confirm) |\n| get_usage | usage:read |\n| get_billing_balance | billing:read |\n| get_billing_usage | billing:read |\n| get_billing_preferences | billing:read |\n| set_billing_caps | billing:write_caps |\n| set_spend_cap | billing:write_caps |\n| get_episode_settings | projects:read |\n| get_training_readiness | projects:read |\n| cancel_run | runs:write (destructive: confirm) |\n| restart_computer | computers:write (destructive: confirm) |\n| get_limits | usage:read |\n| load_task | computers:write |\n| gui | computers:write |\n| screenshot | computers:read |\n| shell | computers:write |\n| read_file | computers:write |\n| write_file | computers:write |\n| list_dir | computers:write |\n| office_convert | computers:write |\n| spreadsheet_read | computers:write |\n| browser_tabs | computers:write |\n| browser_open | computers:write |\n| verify | computers:write |\n| fork | computers:write |\n| reset | computers:write |\n"
     }
   ],
   "prompts": [
@@ -3570,7 +3912,7 @@
           "required": false
         }
       ],
-      "template": "Train and deploy a model for the Drums project {project} (goal: {goal}). Read drums://docs/agent-flow and drums://docs/training-lessons first. Use get_training_readiness to find the next step and do the steps in order; ask me before anything that costs money (evaluations, training, deployments) and before any destructive tool. Prefer compute_target drums_managed; if it says it is pending the managed training release, tell me and offer own_modal. While training, check list_training_episodes for terminal shortcuts. At the end give me the endpoint, an endpoint key (create_endpoint_key) and the download links, and the base vs trained held-out comparison: claim a gain only if the intervals do not overlap."
+      "template": "Train and deploy a model for the Drums project {project} (goal: {goal}). Read drums://docs/agent-flow and drums://docs/training-lessons first. Use get_training_readiness to find the next step and do the steps in order; ask me before anything that costs money (evaluations, training, deployments) and before any destructive tool. Prefer compute_target drums_managed; if it says it is pending the managed training release, tell me and offer own_modal. While training, check get_training_run_monitor for findings and list_training_episodes for terminal shortcuts; apply a finding's proposal only with my go-ahead. At the end give me the endpoint, an endpoint key (create_endpoint_key) and the download links, and the base vs trained held-out comparison: claim a gain only if the intervals do not overlap. Finish with get_training_run_report."
     },
     {
       "name": "write_a_task",
