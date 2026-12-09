@@ -52,8 +52,13 @@ def explain(e: ConsoleError, tool: dict) -> str:
     if e.status == 403 and scope:
         hint = (f"this key lacks the scope {scope}; make a key that has it (Settings > API keys, or "
                 f"`drums login --scopes ...,{scope}`)")
+    elif e.status == 401 and "sign in" in (e.message or "").lower():
+        hint = ("this console route takes a signed-in session only, not an API key: the console you reach does not open it "
+                "to keys yet. Do this step in the console, or wait for the console release that opens it")
     elif e.status == 401:
         hint = "the key is wrong, revoked or expired; make a new one with `drums login`"
+    elif e.status == 404 and "no such api route" in (e.message or "").lower():
+        hint = "the console you reach does not serve this route yet (it ships with a later console release); do this step in the console"
     elif e.status == 404:
         hint = "check the project slug and ids (list_projects and the list_ tools give them) and that the key is of this workspace"
     elif e.status == 409:

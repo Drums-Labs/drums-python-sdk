@@ -378,5 +378,16 @@ class ConsoleToolsTests(unittest.TestCase):
                 self.assertIn(name, self.tools, name)
 
 
+class ExplainTests(unittest.TestCase):
+    def test_session_only_and_missing_route_hints(self):
+        from drums._console_tools import explain
+        from drums.console import ConsoleError
+        t = {"name": "list_members"}
+        self.assertIn("signed-in session only", explain(ConsoleError(401, "sign in required", "unauthenticated"), t))
+        self.assertIn("make a new one", explain(ConsoleError(401, "invalid API key", "unauthenticated"), t))
+        self.assertIn("does not serve this route yet", explain(ConsoleError(404, "No such API route.", "not_found"), t))
+        self.assertIn("project slug", explain(ConsoleError(404, "project not found", "not_found"), t))
+
+
 if __name__ == "__main__":
     unittest.main()
