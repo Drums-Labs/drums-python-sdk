@@ -1,0 +1,13 @@
+{
+  "name": "drums-labs",
+  "description": "Drums Labs plugins for Claude Code.",
+  "owner": { "name": "Drums Labs", "url": "https://drums.run" },
+  "plugins": [
+    {
+      "name": "drums",
+      "source": "./",
+      "description": "Train, evaluate and deploy computer-use agents on Drums, and drive isolated desktops, through the Drums MCP server and the drums CLI.",
+      "category": "development"
+    }
+  ]
+}

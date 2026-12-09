@@ -3,7 +3,13 @@
     "drums": {
       "command": "drums",
       "args": ["mcp"],
-      "env": { "DRUMS_URL": "${DRUMS_URL}", "DRUMS_TOKEN": "${DRUMS_TOKEN}" }
+      "env": {
+        "DRUMS_URL": "${DRUMS_URL:-}",
+        "DRUMS_TOKEN": "${DRUMS_TOKEN:-}",
+        "DRUMS_API_KEY": "${DRUMS_API_KEY:-}",
+        "DRUMS_BASE_URL": "${DRUMS_BASE_URL:-}",
+        "DRUMS_WORKSPACE": "${DRUMS_WORKSPACE:-}"
+      }
     }
   }
 }

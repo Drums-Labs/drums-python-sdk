@@ -3,15 +3,47 @@
 All notable changes to the `drums` Python SDK. The SDK talks to drumsd over its HTTP API; the drumsd version each
 SDK version was built against is noted where it matters.
 
-## Unreleased
+## 0.6.0 - 2026-12-09
+
+Everything you can do in the console, an agent can do through `drums mcp` and the `drums` command: the whole path from
+a task set to an evaluation, training, a deployment, an endpoint key and the model's weights. Minor version: new
+commands, tools and environment variables; nothing is removed.
 
 ### Added
+
+- **MCP: 110 tools (from 40), resources and prompts.** A console layer of 63 tools: projects (create, update,
+  archive, delete), environments, verifiers, tasks (create, recheck), task set versions (freeze, export), evaluations
+  (create, watch, cancel, attempts), training (start on your compute or on Drums GPUs, watch, cancel, episodes and
+  frames, recording), deployments (create, watch, stop, try), endpoint keys, model exports and one-hour download
+  links, task families, members, secret references (never values), usage, limits, billing balance, usage and caps,
+  and `get_training_readiness`. Every tool declares its scope and a strict schema; list tools page with `limit` and
+  `cursor`; `watch_` tools wait up to 50 s; destructive tools need `confirm: true`; errors name the fix. Resources
+  `drums://docs/agent-flow`, `task-format`, `training-lessons`, `scopes`; prompts `eval_a_model`, `train_and_deploy`,
+  `write_a_task`. The gateway's `/gw/mcp` serves the same catalogue (`mcp_tools.json` 0.4).
+- **CLI verbs for the same.** `projects status|update|archive|unarchive|delete`, `environments`, `verifiers`,
+  `tasks validate|upload|show|recheck|freeze|export`, `task-sets show`, `evals create|watch|show|compare|attempt`,
+  `train create [--managed]|watch|show|episodes|recording`, `deploy list|show|create|watch|stop|try`,
+  `keys list|create|revoke|rotate` (API keys, or endpoint keys with `--deployment`), `model exports|download` (checks
+  every sha256), `task-families`, `members`, `secrets`, `usage`, `limits`, `billing`, `audit`,
+  `desktops list|create|show|screenshot|exec|destroy`, and `commands --json` (every command and its arguments).
+  Every verb takes `--json`; writes take `--dry-run`; destructive verbs need `--yes` when not on a terminal.
+- **Drums GPUs (managed training).** `train create --managed` and `start_training_run` with
+  `compute_target: "drums_managed"`; until a workspace has it, those steps say "pending the managed training release".
+- **Claude Code plugin 0.6.0 and marketplace.** `/plugin marketplace add Drums-Labs/drums-python-sdk`, then
+  `/plugin install drums@drums-labs`. New skills `drums-train-and-deploy`, `drums-evals` and `drums-tasks`.
 
 - MCP tools for app accounts (logins for apps behind a sign-in): `list_app_accounts`, `request_app_credentials` (a
   single-use secure entry link on the console; an owner or admin enters the credentials there and their browser
   encrypts them, so no secret passes through the SDK or the MCP client), `get_app_credentials_request` and
   `request_managed_account`. They call the gateway's `/v1/app-accounts` routes; against a plain drumsd they answer
   "not available on this server".
+
+### Fixed
+
+- **`drums.connect()` uses the key `drums login` stored** when neither `DRUMS_TOKEN` nor `DRUMS_API_KEY` is set.
+- **A certificate failure on macOS** (a Python without the system's CA bundle) retries with `certifi` when it is
+  installed, and otherwise says how to fix it (`Install Certificates.command` or `pip install certifi`).
+- Console writes carry an `Idempotency-Key`, so a retried write happens once.
 
 ## 0.5.0 - 2026-12-08
 

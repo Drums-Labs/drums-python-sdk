@@ -351,6 +351,49 @@ drums models list [--base]       # your Hugging Face models; --base: every model
 drums models add org/name [--revision main]
 ```
 
+The rest of the console, one verb per MCP tool (each sends the same request as its tool; `drums commands --json`
+lists every command with its arguments):
+
+```bash
+drums projects status|update|archive|unarchive|delete
+drums environments list|create|retire        drums verifiers list|create
+drums tasks validate tasks.json              # local checks, nothing sent
+drums tasks upload tasks.json                # = tasks add
+drums tasks show|recheck|export <id>         drums tasks freeze --name main --split held_out
+drums task-sets show <version>
+
+drums evals create --version V --base-model SLUG --seeds 3 --max-usd 5
+drums evals watch|show|attempt <id>          drums evals compare <base report> <trained report>
+
+drums train create --managed --version TRAIN --validation-version VAL --heldout-version HELD --base-model M [--gpu-cap-usd 150]
+drums train create ...                       # without --managed: = train start (your compute)
+drums train watch|show|episodes|recording <run>
+
+drums deploy list|show|create|watch|stop|try
+drums keys list|create|revoke                # API keys (needs keys:admin)
+drums keys list|create|revoke --deployment D # endpoint keys of a deployment
+drums keys rotate <key id>
+drums model exports --run R                  drums model download --run R --out ./model   # checks every sha256
+drums task-families request|list|show
+
+drums members list                           drums secrets list|create|delete   # references only, never values
+drums usage                                  drums limits show|set-spend-cap
+drums billing balance|usage|preferences|caps drums audit [--action mcp]
+drums desktops list|create|show|screenshot|exec|destroy   # the gateway at DRUMS_URL
+```
+
+`watch` verbs print one line per change and exit `0` when the run, report or deployment ends well, `1` when it
+fails or is cancelled, `3` on `--timeout` (run the same command again). Destructive verbs (stop, cancel, revoke,
+delete, retire, rotate) ask on a terminal and need `--yes` otherwise. Steps that need Drums GPUs (managed training,
+endpoint keys, model downloads, task families) say "pending the managed training release" until the workspace has
+them.
+
+Workspace administration by key needs scopes that no default key carries: `keys:admin`, `members:read`,
+`secrets:read`, `secrets:write`, `billing:read`, `billing:write_caps` (`audit:read` for the audit log). Ask for them by
+name, for example `drums login --scopes projects:read,keys:admin`. A key never creates a key with scopes it does not
+hold, or one that outlives it. Members are read-only by key, secrets are references only, and billing by key is read
+plus the caps; nothing charges a card.
+
 `--project` defaults to `DRUMS_PROJECT`. `tasks add` reads the task file format of the cookbook's
 [custom desktop task](https://github.com/Drums-Labs/drums-cookbook/tree/main/examples/custom-desktop-task) recipe
 (one environment, one verifier, tasks with an OSWorld `osworld_task` or a `body`): it reuses an environment or verifier
@@ -375,8 +418,13 @@ The key is never sent over plain http to a host that is not this machine (`--all
 
 ## MCP
 
-Drums publishes one MCP server with 40 tools: the workspace (computers, snapshots, tasks, task sets, runs, API keys,
-audit log, app accounts) and the desktop itself (GUI, screenshot, shell, files, verify, fork, reset). `create_computer` and
+Drums publishes one MCP server with 110 tools in three layers: the console (projects, environments, verifiers, tasks,
+task set versions, evaluations, training on your compute or Drums GPUs, deployments, endpoint keys, model downloads,
+task families, members, secret references, usage, limits, billing caps), the workspace (computers, snapshots,
+tasks, task sets, runs, API keys, audit log, app accounts) and the desktop itself (GUI, screenshot, shell, files,
+verify, fork, reset). Anything you can do in the console, an agent can do through these tools. It also serves four
+resources (`drums://docs/agent-flow`, `drums://docs/task-format`, `drums://docs/training-lessons`,
+`drums://docs/scopes`) and three prompts (`eval_a_model`, `train_and_deploy`, `write_a_task`). `create_computer` and
 `load_task` take your own tasks too: `task` (a whole task document, as an object or a JSON string), `task_set_id` +
 `task_id` (a task of a set registered in the console or with `POST /v1/task-sets`; `list_task_sets` and
 `get_task_set` find them), or `task_id` alone (an OSWorld task). `verify` on a computer with no task says so. Two ways
@@ -430,14 +478,35 @@ drums mcp --env COMPUTER_ID      # desktop tools default to this computer
 drums mcp --create               # create one computer, bind it, close it on exit (--task FILE loads a task)
 ```
 
-`drums mcp` is the same as `python -m drums.mcp`. The token comes from `DRUMS_TOKEN`, else the file named by
-`DRUMS_TOKEN_FILE`, else `/etc/drums/token`; it is never printed and never appears in an error message. This
-repository is also a Claude Code plugin (`.claude-plugin/plugin.json`, `.mcp.json`, the `drums-workflow` skill).
+`drums mcp` is the same as `python -m drums.mcp`. The token comes from `DRUMS_TOKEN`, else `DRUMS_API_KEY`, else the
+file named by `DRUMS_TOKEN_FILE`, else `/etc/drums/token`, else the key `drums login` stored; it is never printed and
+never appears in an error message. Console tools reach the console at `DRUMS_BASE_URL` (default: the stored login's,
+else `https://console.drums.run`) in the workspace `DRUMS_WORKSPACE` (default: the key's own).
+
+Every tool declares its scope; list tools take `limit` and `cursor` and return `next_cursor`; long operations return
+an id at once and have a `watch_` tool that waits up to 50 s and says `done: true` at the end; an error names what to
+fix (the missing scope on a 403, for example).
+
+### Claude Code plugin
+
+This repository is a Claude Code plugin and its own marketplace:
+
+```text
+/plugin marketplace add Drums-Labs/drums-python-sdk
+/plugin install drums@drums-labs
+```
+
+(or `claude plugin marketplace add Drums-Labs/drums-python-sdk` and `claude plugin install drums@drums-labs` in a
+shell). The plugin starts `drums mcp` (install the SDK first: `pip install drums-sdk`, then `drums login`) and adds
+four skills: `drums-train-and-deploy` (require a done action, watch for terminal shortcuts, never claim a gain the
+held-out intervals do not support), `drums-evals`, `drums-tasks` (checkers proven with near misses) and
+`drums-workflow` (desktops). Set `DRUMS_URL` too if you want the desktop tools.
 
 Two rules:
 
-- **`confirm: true`.** `destroy_computer`, `delete_snapshot` and `revoke_api_key` (the tools marked `destructive`
-  in `mcp_tools.json`) are refused before any request is sent unless the tool arguments carry `confirm: true`. The
+- **`confirm: true`.** The tools marked `destructive` in `mcp_tools.json` (`destroy_computer`, `delete_snapshot`,
+  `revoke_api_key`, `cancel_training_run`, `stop_deployment`, `revoke_endpoint_key`, `delete_project` and the other
+  cancel, stop, revoke, delete, retire, rotate and restart tools) are refused before any request is sent unless the tool arguments carry `confirm: true`. The
   caller (the agent) supplies that argument; Drums does not prompt anyone. Whether a person approves the call is the
   MCP client's job (Claude Code, Cursor and Codex each have tool-approval settings). `reset` discards a computer's
   desktop state too, but it is not gated.
