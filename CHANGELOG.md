@@ -3,6 +3,15 @@
 All notable changes to the `drums` Python SDK. The SDK talks to drumsd over its HTTP API; the drumsd version each
 SDK version was built against is noted where it matters.
 
+## 0.6.2 - 2026-12-09
+
+### Added
+
+- **MCP: 118 tools** (catalogue 0.5.1): `apply_eval_monitor_finding` applies the safe action an evaluation's monitor
+  proposes (lower its concurrency, wait for the endpoint's health, retry attempts that fail to run); needs
+  `confirm: true`. A task, the grader and recorded rows never change.
+- **CLI:** `drums evals apply REPORT KEY` (asks first, or `--yes`).
+
 ## 0.6.1 - 2026-12-09
 
 The run monitor and run report reach agents. Patch version: new tools and commands, nothing removed or changed.

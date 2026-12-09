@@ -214,7 +214,7 @@ class GatewayTests(unittest.TestCase):
         with open(TOOLS_JSON) as f:
             want = json.load(f)["tools"]
         got = self.rpc(self.srv, "tools/list")["result"]["tools"]
-        self.assertEqual(len(got), 117)
+        self.assertEqual(len(got), 118)
         self.assertEqual([t["name"] for t in got], [t["name"] for t in want])
         for g, w in zip(got, want):
             self.assertEqual(g["description"], w["description"])
@@ -238,7 +238,7 @@ class GatewayTests(unittest.TestCase):
         # initialize and tools/list are answered from mcp_tools.json: no request reaches the gateway
         srv = mcp.Server(drums.Client("https://beta.drums.run/gw", TOKEN))
         self.assertEqual(self.rpc(srv, "initialize")["result"]["serverInfo"]["name"], "drums")
-        self.assertEqual(len(self.rpc(srv, "tools/list")["result"]["tools"]), 117)
+        self.assertEqual(len(self.rpc(srv, "tools/list")["result"]["tools"]), 118)
         self.assertEqual(FakeGateway.calls, [])
         # the Server never gets a client that would send the token over plain http off loopback
         with self.assertRaises(drums.InsecureTransport) as cm:
