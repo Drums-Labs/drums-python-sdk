@@ -69,6 +69,30 @@ OPT = lambda flag, dest, **kw: ((flag,), dest, kw)  # noqa: E731
 JSONARG = lambda flag, dest, help_: ((flag,), dest, {"type": json.loads, "metavar": "JSON", "help": help_})  # noqa: E731
 LIMIT = [OPT("--limit", "limit", type=int), OPT("--cursor", "cursor")]
 
+_KINDS = ("reward_val_divergence", "turn_cap_jump", "terminal_shortcut", "actions_after_success", "endpoint_errors", "desktop_setup_failure", "checker_disagreement", "budget_burn")
+
+
+def _bool(v: str) -> bool:
+    if v.lower() in ("true", "yes", "on", "1"):
+        return True
+    if v.lower() in ("false", "no", "off", "0"):
+        return False
+    raise argparse.ArgumentTypeError("true or false")
+
+
+class _Null:
+    """An option value that sends JSON null (argparse's None means "not given")."""
+
+
+NULL = _Null()
+
+
+def _share(v: str):
+    if v.lower() in ("none", "null", "off"):
+        return NULL
+    return float(v)
+
+
 VERBS = [
     ("projects", "status", "get_training_readiness", "where the project stands and the next step (as Tempo says it)", [P]),
     ("projects", "update", "update_project", "change a project's settings (owners and admins)",
@@ -125,6 +149,24 @@ VERBS = [
     ("train", "frame", "get_training_episode_frame", "one screenshot of a recorded episode, written to --out",
      [P, ID("run_id", "run id"), ID("episode_id", "episode id"), OPT("--index", "index", type=int, default=0),
       OPT("--out", "_out", required=True, help="image file to write")]),
+    ("train", "monitor", "get_training_run_monitor", "what the run monitor found: settings, findings with evidence and proposals",
+     [P, ID("run_id", "run id"), OPT("--kind", "kind", choices=_KINDS), OPT("--status", "status", choices=("open", "acked", "applied", "dismissed"))]),
+    ("train", "monitor-set", "update_training_run_monitor", "change the run monitor's auto-fix mode, analysis budget and notifications",
+     [P, ID("run_id", "run id"), OPT("--auto-fix", "auto_fix", choices=("off", "notify", "safe")),
+      OPT("--analysis-budget-usd", "analysis_budget_usd", type=float), OPT("--notify-banner", "notify_banner", type=_bool, metavar="true|false"),
+      OPT("--notify-email", "notify_email", type=_bool, metavar="true|false"),
+      OPT("--cancel-at-budget-share", "cancel_at_budget_share", type=_share, metavar="0.5-1|none"),
+      OPT("--terminal-allowed-family", "terminal_allowed_families", action="append", metavar="FAMILY",
+          help="a task family where solving through a terminal is fine (repeat for more)")]),
+    ("train", "ack", "ack_monitor_finding", "mark a monitor finding as seen", [P, ID("run_id", "run id"), ID("finding_id", "finding id")]),
+    ("train", "dismiss", "dismiss_monitor_finding", "dismiss a monitor finding", [P, ID("run_id", "run id"), ID("finding_id", "finding id")]),
+    ("train", "apply", "apply_monitor_finding", "apply a finding's safe proposal (a config change is refused: make it yourself)",
+     [P, ID("run_id", "run id"), ID("finding_id", "finding id")]),
+    ("train", "report", "get_training_run_report", "the run report in plain language (Markdown; --json for all of it)",
+     [P, ID("run_id", "run id"), OPT("--base-report", "base_report", help="the base model's held-out report id"),
+      OPT("--trained-report", "trained_report", help="the trained model's held-out report id")]),
+    ("evals", "monitor", "get_eval_report_monitor", "what the monitor finds in an evaluation (read-only)",
+     [P, ID("report_id", "report id"), OPT("--kind", "kind", choices=_KINDS)]),
     ("settings", "episodes", "get_episode_settings", "the workspace's episode recording settings", []),
     ("desktops", "restart", "restart_computer", "restart a desktop that stopped answering (keeps its disk)", [ID("computer_id", "computer id")]),
     ("runs", "cancel", "cancel_run", "cancel a gateway run (an evaluation or training run on desktops)", [ID("run_id", "run id")]),
@@ -195,7 +237,9 @@ def tool_args(ctx, specs) -> dict:
         v = getattr(ctx.a, dest, None)
         if dest == "project":
             v = ctx.project()
-        if v is not None:
+        if v is NULL:
+            a[dest] = None
+        elif v is not None:
             a[dest] = v
     return a
 
@@ -310,6 +354,9 @@ def run_tool_verb(ctx) -> int:
                 ctx.emit({"path": a._out, "lines": out.get("lines")})
         else:
             ctx.out.write(text)
+        return 0
+    if name == "get_training_run_report" and not ctx.json and isinstance(out, dict) and out.get("markdown"):
+        ctx.out.write(out["markdown"].rstrip("\n") + "\n")
         return 0
     if name == "rotate_api_key" and not ctx.json:
         ctx.err.write("drums: the new key is printed once; store it now\n")

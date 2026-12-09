@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import base64
 import os
+import re
 import time
 import urllib.parse
 
@@ -69,6 +70,9 @@ def explain(e: ConsoleError, tool: dict) -> str:
         hint = "the console could not be reached; check DRUMS_BASE_URL and the network"
     else:
         hint = e.hint()
+    # the console's own message may already say how to fix it (a 403 naming the scope does): say it once
+    if hint and re.search(r"make a key|drums login", e.message or "", re.I):
+        hint = None
     head = f"{tool['name']}: {e.status or 'no reply'}{' ' + e.code if e.code else ''}: {e.message}"
     tail = f" (request_id {e.request_id})" if e.request_id else ""
     return head + (f". Fix: {hint}" if hint else "") + tail
@@ -152,7 +156,13 @@ class ConsoleTools:
         names = tool["http"].get("body")
         if names is None:
             return {} if tool["http"]["method"] in ("POST", "PATCH", "DELETE", "PUT") else None
-        return {k: args[k] for k in names if k in args and args[k] is not None}
+        # null is sent only for a field whose schema allows it (null there clears a setting); otherwise it means "not given"
+        props = (tool.get("inputSchema") or {}).get("properties") or {}
+
+        def nullable(k):
+            t = (props.get(k) or {}).get("type")
+            return isinstance(t, list) and "null" in t
+        return {k: args[k] for k in names if k in args and (args[k] is not None or nullable(k))}
 
     def request(self, tool: dict, args: dict, *, raw: bool = False, body=None):
         http = tool["http"]

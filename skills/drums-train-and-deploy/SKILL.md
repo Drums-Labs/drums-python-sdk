@@ -30,12 +30,19 @@ says which steps are done and the next one. Read the resource `drums://docs/trai
 ## While it runs
 
 - `watch_training_run` (waits up to 50 s, call again until `done: true`). Report `managed_phase` and `queue_position`.
+- **Read the run monitor.** `get_training_run_monitor` lists what it found (terminal shortcuts, reward up while
+  validation falls, the model not stopping, endpoint errors, budget burn), each with the episodes behind it and,
+  sometimes, a proposal. `apply_monitor_finding` runs only safe proposals and needs `confirm: true` and the user's
+  go-ahead; a config change is for the user to make for the next run. `ack_monitor_finding` once the user has seen it.
 - **Watch for terminal shortcuts.** Every few checkpoints read `list_training_episodes` (with `steps`). If rewards
   jump while episodes show shell commands writing the files the checker reads, the model is gaming the checker:
   tell the user, suggest `cancel_training_run` (needs `confirm: true` and their agreement) and setting
   `terminal: "blocked"` on those tasks before training again.
 
 ## After it ends
+
+`get_training_run_report` (with the base and trained held-out report ids once both have completed) is the whole run
+in plain language; its `markdown` is ready to show the user.
 
 1. Deployment: a Drums GPUs run sets `managed.deployment_id`; otherwise `create_deployment` from the chosen checkpoint
    and `watch_deployment` until `live`. `endpoint_url` is on the deployment.
