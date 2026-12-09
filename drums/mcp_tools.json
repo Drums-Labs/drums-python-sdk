@@ -768,7 +768,7 @@
       },
       "http": {
         "method": "GET",
-        "path": "/api/w/-/projects/-/key"
+        "path": "/api/w/{workspace}/projects/-/key"
       }
     },
     {
