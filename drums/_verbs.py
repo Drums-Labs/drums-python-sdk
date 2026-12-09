@@ -434,7 +434,13 @@ def cmd_train_create(ctx) -> int:
             "task_set_version_id": a.version, "compute_target": "drums_managed",
             "config": {"algorithm": "grpo", "budget": {"unit": "steps", "amount": a.steps}, "max_turns_per_attempt": a.max_turns,
                        "seeds": 1, "checkpoint_every_steps": a.checkpoint_every},
-            "managed": {"validation_version_id": a.validation_version, "heldout_version_id": a.heldout_version, "gpu_cap_usd": a.gpu_cap_usd}}
+            "managed": {"validation_version_id": a.validation_version, "heldout_version_id": a.heldout_version},
+            # the desktops are left to the server unless asked for: it sizes the run to what the workspace can run at once
+            "compute": {"hours": a.hours, "usd": a.usd}}
+    if a.gpu_cap_usd is not None:            # left out: the server's default cap (one source for the number)
+        args["managed"]["gpu_cap_usd"] = a.gpu_cap_usd
+    if a.desktops is not None:
+        args["compute"]["desktops"] = a.desktops
     if a.base_model:
         args["base_model"] = a.base_model
     else:
@@ -846,13 +852,13 @@ def add_verbs(sub, groups: dict, parents) -> None:
     p.add_argument("--managed", action="store_true", help="Drums GPUs: Drums trains, picks the best checkpoint, deploys and measures it")
     p.add_argument("--validation-version", help="--managed: the frozen validation version that picks the checkpoint")
     p.add_argument("--heldout-version", help="--managed: the frozen held-out version base and trained are measured on")
-    p.add_argument("--gpu-cap-usd", type=float, default=150.0, help="--managed: GPU spend cap (default 150)")
+    p.add_argument("--gpu-cap-usd", type=float, help="--managed: GPU spend cap (default: the server's, 300 USD)")
     p.add_argument("--max-turns", type=int, default=15)
     p.add_argument("--compute-target", choices=("own_modal", "own_gpu_box"), default="own_modal")
     p.add_argument("--desktop-runtime", choices=("drums_cloud", "own_host"), default="drums_cloud")
     p.add_argument("--steps", type=int, default=64)
     p.add_argument("--checkpoint-every", type=int, default=1)
-    p.add_argument("--desktops", type=int, default=128)
+    p.add_argument("--desktops", type=int, help="desktops at once (default: on Drums GPUs as many as the workspace can run, else 128)")
     p.add_argument("--hours", type=int, default=8)
     p.add_argument("--usd", type=int, default=500)
     p.set_defaults(func=cmd_train_create)

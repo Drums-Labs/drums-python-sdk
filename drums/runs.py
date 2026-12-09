@@ -113,7 +113,8 @@ class Run:
     step() can send its own count too."""
 
     def __init__(self, client, name: str, kind: str = "training", *, task_set=None, config=None, flush_s: float = DEFAULT_FLUSH_S,
-                 strict: bool = False, label: str | None = None, desktops_provisioned: int | None = None, clock=time.monotonic):
+                 strict: bool = False, label: str | None = None, desktops_provisioned: int | None = None,
+                 training_run_id: str | None = None, clock=time.monotonic):
         if not isinstance(name, str) or not name.strip():
             raise BadRequest(400, "a run needs a name")
         if kind not in RUN_KINDS:
@@ -126,6 +127,9 @@ class Run:
         self.strict = strict
         self.label = (label or self.name)[:LABEL_MAX]
         self.desktops_provisioned = desktops_provisioned
+        if training_run_id is not None and not is_uuid(str(training_run_id)):
+            raise BadRequest(400, f"training_run_id must be a training run's UUID (from the console or `drums train list`); got {training_run_id!r}")
+        self.training_run_id = str(training_run_id) if training_run_id is not None else None
         self.ended: str | None = None            # set when the gateway answered 409: the run ended there
         self.refused: str | None = None          # set when the gateway answered 400 to the open (its message)
         self.id: str | None = None
@@ -187,6 +191,8 @@ class Run:
             body["desktops_provisioned"] = int(self.desktops_provisioned)
         if self.task_set is not None:
             body["task_set_id" if is_uuid(self.task_set) else "task_set"] = self.task_set
+        if self.training_run_id:
+            body["training_run_id"] = self.training_run_id
         try:
             r = self.client.call("POST", "/v1/runs", body, headers={"Idempotency-Key": self.idempotency_key},
                                  timeout=self._timeout)
@@ -195,6 +201,11 @@ class Run:
             self._release()
             raise
         except (BadRequest, NotFound) as e:
+            if self.training_run_id and "training_run_id" in str(e.message):
+                # the link was asked for by id and refused: not a gateway without run routes, so say it
+                self.status = "closed"
+                self._release()
+                raise
             if e.status in (404, 405):                # no run routes: a plain drumsd, or a gateway without them
                 self._unsupported(f"POST /v1/runs answered {e.status}: {e.message}", e)
                 return self
@@ -206,6 +217,11 @@ class Run:
                        "training goes on, desktops still get the run label")
             return self
         except DrumsError as e:
+            if self.training_run_id and e.status == 409 and "training run" in str(getattr(e, "message", e)).lower():
+                # the database refused the link (a run that is not on your compute, or has ended): say it, once
+                self.status = "closed"
+                self._release()
+                raise
             if e.status == 403:
                 self._unsupported(f"forbidden: {e.message} (the key needs runs:write; computers:write also suffices)", e)
                 return self

@@ -3,6 +3,23 @@
 All notable changes to the `drums` Python SDK. The SDK talks to drumsd over its HTTP API; the drumsd version each
 SDK version was built against is noted where it matters.
 
+## 0.6.3 - 2026-12-09
+
+### Fixed
+
+- **`drums train create --managed` is no longer refused for its desktops.** It sends the compute block
+  (`hours`, `usd`) without `desktops`, and the console sizes the run to the desktops the workspace can run at once
+  (needs the console of 2026-12-09 or later). `--desktops N` asks for fewer.
+- **One GPU cap default.** `--gpu-cap-usd` is no longer 150 when left out: it is not sent, and the server applies its
+  default (300 USD today). The MCP catalogue (0.5.2) says the same.
+
+### Added
+
+- **`client.run(..., training_run_id=ID)`** (and `open_run`) links the trainer run to a project's training run queued
+  for your own compute: opening moves that run to running, steps are carried to it and the close ends it. A refused
+  link (no such run in the workspace, or one that cannot be attached) raises `NotFound` or the 409 instead of being
+  skipped with a warning.
+
 ## 0.6.2 - 2026-12-09
 
 ### Added
