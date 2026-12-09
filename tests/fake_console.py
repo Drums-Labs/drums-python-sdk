@@ -16,7 +16,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CATALOGUE = os.path.join(HERE, "..", "drums", "mcp_tools.json")
+# the catalogue of the drums package these tests import (the checkout, or the installed wheel in the release job)
+import drums as _drums  # noqa: E402
+
+CATALOGUE = os.path.join(os.path.dirname(os.path.abspath(_drums.__file__)), "mcp_tools.json")
 KEY = "drums_sk_abcdefghijkl_" + "Q" * 43
 WS = "acme"
 ALL_SCOPES = ["computers:read", "computers:write", "runs:read", "runs:write", "templates:read", "usage:read", "audit:read",
