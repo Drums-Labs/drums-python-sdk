@@ -380,6 +380,10 @@ drums members list                           drums secrets list|create|delete   
 drums usage                                  drums limits show|set-spend-cap
 drums billing balance|usage|preferences|caps drums audit [--action mcp]
 drums desktops list|create|show|screenshot|exec|destroy   # the gateway at DRUMS_URL
+drums desktops restart <id>                  drums runs cancel <run>
+drums train episode|frame <run> <episode>    drums settings episodes
+drums tool --list                            # every MCP tool, its layer and scope
+drums tool NAME --args '{"project": "p"}'    # call any MCP tool by name, through the same code as drums mcp
 ```
 
 `watch` verbs print one line per change and exit `0` when the run, report or deployment ends well, `1` when it

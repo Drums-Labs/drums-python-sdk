@@ -99,6 +99,12 @@ class VerbTests(unittest.TestCase):
         (["billing", "caps", "--monthly-limit-cents", "50000", "--clear", "spend_alert_cents"], "PATCH", f"/api/w/{WS}/billing/caps",
          {"monthly_limit_cents": 50000, "spend_alert_cents": None}),
         (["audit", "--action", "mcp", "--limit", "5"], "GET", f"/api/w/{WS}/audit-logs", None),
+        (["train", "episode", U, V], "GET", f"{P}/training-runs/{U}/episodes/{V}", None),
+        (["settings", "episodes"], "GET", f"/api/w/{WS}/settings/episodes", None),
+        (["runs", "cancel", U, "--yes"], "POST", f"/api/w/{WS}/runs/{U}/cancel", {}),
+        (["desktops", "restart", U, "--yes"], "POST", f"/api/w/{WS}/computers/{U}/restart", {}),
+        (["tool", "list_deployments", "--args", '{"project": "inv"}'], "GET", f"{P}/deployments", None),
+        (["tool", "stop_deployment", "--args", '{"project": "inv", "deployment_id": "%s"}' % U, "--yes"], "POST", f"{P}/deployments/{U}/stop", {}),
     ]
 
     def test_each_verb_sends_its_route(self):
@@ -306,6 +312,36 @@ class VerbTests(unittest.TestCase):
         code, out, err = self.run_cli("desktops", "destroy", U, "--url", "http://127.0.0.1:1", "--dry-run", "--json")
         self.assertEqual(code, 0, err)
         self.assertEqual(json.loads(out)["request"]["path"], f"/v1/computers/{U}")
+
+    def test_train_frame_writes_the_image(self):
+        webp = b"RIFF\0\0\0\0WEBPVP8 data"
+        Fake.replies["get_training_episode_frame"] = webp
+        out = os.path.join(tempfile.mkdtemp(), "f.webp")
+        code, o, err = self.run_cli("train", "frame", U, V, "--index", "2", "--out", out)
+        self.assertEqual(code, 0, err)
+        with open(out, "rb") as f:
+            self.assertEqual(f.read(), webp)
+        self.assertEqual(self.last()["path"], f"{P}/training-runs/{U}/episodes/{V}/frames/2")
+
+    def test_tool_refuses_unknown_and_unconfirmed(self):
+        code, out, err = self.run_cli("tool", "no_such_tool")
+        self.assertEqual(code, 2)
+        code, out, err = self.run_cli("tool", "stop_deployment", "--args", '{"project": "inv", "deployment_id": "%s"}' % U)
+        self.assertEqual(code, 2)
+        self.assertEqual(Fake.log, [])
+        code, out, err = self.run_cli("tool", "--list", "--json")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(len(json.loads(out)["items"]), 110)
+
+    def test_every_console_tool_has_a_named_verb(self):
+        named = {t for _, _, t, _, _ in _verbs.VERBS if t}
+        custom = {"start_training_run", "list_endpoint_keys", "create_endpoint_key", "revoke_endpoint_key", "get_model_download",
+                  "list_base_models", "list_custom_models", "add_custom_model", "list_project_tasks", "create_project_task",
+                  "create_project", "list_eval_reports", "cancel_eval_report", "list_training_runs", "cancel_training_run",
+                  "whoami", "list_task_set_versions", "list_projects", "get_project"}
+        from drums import mcp as _mcp
+        console = {t["name"] for t in _mcp.catalogue()["tools"] if t["layer"] == "console"}
+        self.assertEqual(sorted(console - named - custom), [])
 
     # commands --json ----------------------------------------------------------------------------------------------------
     def test_commands_json_lists_every_verb(self):

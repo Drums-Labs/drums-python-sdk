@@ -866,7 +866,7 @@ def add_commands(sub) -> None:
 
 COMMANDS = ("login", "logout", "whoami", "projects", "tasks", "task-sets", "evals", "train", "models", "environments", "verifiers",
             "deploy", "keys", "model", "task-families", "members", "secrets", "usage", "limits", "billing", "audit", "desktops",
-            "commands")
+            "commands", "settings", "runs", "tool")
 
 
 def run(a, out=None, err=None, env=None) -> int:

@@ -25,7 +25,8 @@ commands, tools and environment variables; nothing is removed.
   `train create [--managed]|watch|show|episodes|recording`, `deploy list|show|create|watch|stop|try`,
   `keys list|create|revoke|rotate` (API keys, or endpoint keys with `--deployment`), `model exports|download` (checks
   every sha256), `task-families`, `members`, `secrets`, `usage`, `limits`, `billing`, `audit`,
-  `desktops list|create|show|screenshot|exec|destroy`, and `commands --json` (every command and its arguments).
+  `desktops list|create|show|screenshot|exec|destroy|restart`, `runs cancel`, `train episode|frame`, `settings episodes`,
+  `tool NAME --args JSON` (any MCP tool by name; `tool --list`), and `commands --json` (every command and its arguments).
   Every verb takes `--json`; writes take `--dry-run`; destructive verbs need `--yes` when not on a terminal.
 - **Drums GPUs (managed training).** `train create --managed` and `start_training_run` with
   `compute_target: "drums_managed"`; until a workspace has it, those steps say "pending the managed training release".

@@ -121,6 +121,14 @@ VERBS = [
      [P, ID("run_id", "run id"), OPT("--on", "record_episodes", action="store_const", const=True),
       OPT("--off", "record_episodes", action="store_const", const=False)]),
 
+    ("train", "episode", "get_training_episode", "one recorded episode: its steps, actions and reward", [P, ID("run_id", "run id"), ID("episode_id", "episode id")]),
+    ("train", "frame", "get_training_episode_frame", "one screenshot of a recorded episode, written to --out",
+     [P, ID("run_id", "run id"), ID("episode_id", "episode id"), OPT("--index", "index", type=int, default=0),
+      OPT("--out", "_out", required=True, help="image file to write")]),
+    ("settings", "episodes", "get_episode_settings", "the workspace's episode recording settings", []),
+    ("desktops", "restart", "restart_computer", "restart a desktop that stopped answering (keeps its disk)", [ID("computer_id", "computer id")]),
+    ("runs", "cancel", "cancel_run", "cancel a gateway run (an evaluation or training run on desktops)", [ID("run_id", "run id")]),
+
     ("deploy", "list", "list_deployments", "a project's deployments", [P] + LIMIT),
     ("deploy", "show", "get_deployment", "one deployment", [P, ID("deployment_id", "deployment id")]),
     ("deploy", "create", "create_deployment", "deploy a checkpoint or an open-weights base model",
@@ -285,6 +293,13 @@ def run_tool_verb(ctx) -> int:
     dry, out = call_tool(ctx, name, args)
     if dry is not None:
         return dry
+    if name == "get_training_episode_frame":
+        with open(a._out, "wb") as f:
+            f.write(out if isinstance(out, (bytes, bytearray)) else b"")
+        ctx.say(f"wrote {len(out)} bytes to {a._out}")
+        if ctx.json:
+            ctx.emit({"path": a._out, "bytes": len(out)})
+        return 0
     if name == "export_task_set_version":
         text = out.get("text", "")
         if getattr(a, "_out", None):
@@ -629,6 +644,67 @@ def cmd_desktops(ctx) -> int:
     raise _usage(f"unknown desktops command {verb}")
 
 
+# ---- tool: any MCP tool by name -------------------------------------------------------------------------------------
+def cmd_tool(ctx) -> int:
+    """Call any tool of the MCP catalogue by name, through the same code `drums mcp` runs: the console tools with the
+    console key, the workspace and desktop tools with the gateway at --url / DRUMS_URL."""
+    import base64  # noqa: PLC0415
+    from . import mcp as _mcp  # noqa: PLC0415
+    a = ctx.a
+    tool = _mcp.tool_by_name().get(a.name)
+    if tool is None:
+        raise _usage(f"unknown tool {a.name!r}; `drums tool --list` names them")
+    try:
+        args = json.loads(a.args) if a.args else {}
+    except ValueError as e:
+        raise _usage(f"--args is not JSON: {e}") from None
+    if not isinstance(args, dict):
+        raise _usage("--args must be a JSON object")
+    if tool.get("destructive"):
+        if ctx.dry_run:
+            return ctx.dry("TOOL", a.name, args)
+        if not confirm(ctx, f"{a.name} {json.dumps(args)}"):
+            raise _usage("not confirmed; nothing was sent (pass --yes when the user already agreed)")
+        args["confirm"] = True
+    if ctx.dry_run:
+        return ctx.dry("TOOL", a.name, args)
+    client = None
+    if tool["layer"] != "console" and a.name not in _mcp.PROJECT_READ_TOOLS:
+        client = _desktop_client(ctx)
+    server = _mcp.Server(client=client, console=tools_for(ctx))
+    try:
+        content = server.call(a.name, args)
+    except _mcp.ToolError as e:
+        raise VerbError(str(e)) from None
+    for c in content:
+        if c.get("type") == "image":
+            data = base64.b64decode(c["data"])
+            out = a.out or f"{a.name}.{c.get('mimeType', 'image/png').split('/')[-1]}"
+            with open(out, "wb") as f:
+                f.write(data)
+            ctx.say(f"wrote {out} ({len(data)} bytes)")
+            if ctx.json:
+                ctx.emit({"path": out, "bytes": len(data)})
+        else:
+            text = c.get("text", "")
+            if ctx.json:
+                try:
+                    ctx.emit(json.loads(text))
+                except ValueError:
+                    ctx.emit({"text": text})
+            else:
+                ctx.out.write(text + ("" if text.endswith("\n") else "\n"))
+    return 0
+
+
+def cmd_tool_list(ctx) -> int:
+    from . import mcp as _mcp  # noqa: PLC0415
+    rows = [{"name": t["name"], "layer": t["layer"], "scope": t.get("scope") or "any key",
+             "destructive": bool(t.get("destructive"))} for t in _mcp.catalogue()["tools"]]
+    show(ctx, {"items": rows}, ["name", "layer", "scope", "destructive"])
+    return 0
+
+
 # ---- commands --json -----------------------------------------------------------------------------------------------
 def describe(parser) -> list:
     """Every command of the parser: its path, help and options, for docs generated from source."""
@@ -682,7 +758,8 @@ def add_verbs(sub, groups: dict, parents) -> None:
     helps = {"environments": "a project's environments", "verifiers": "a project's verifiers", "deploy": "deployments of trained models",
              "keys": "API keys and endpoint keys", "model": "download trained weights", "task-families": "Drums-generated task families",
              "members": "workspace members (read-only)", "secrets": "secret refs (never values)", "limits": "workspace limits and the spend cap",
-             "billing": "credits, usage and caps (never charges a card)", "desktops": "isolated desktops on the gateway"}
+             "billing": "credits, usage and caps (never charges a card)", "desktops": "isolated desktops on the gateway",
+             "settings": "workspace settings", "runs": "gateway runs (evaluations and training on desktops)"}
     for grp, verb, tool, help_, specs in VERBS:
         if specs is None:
             continue
@@ -766,6 +843,16 @@ def add_verbs(sub, groups: dict, parents) -> None:
     p.set_defaults(func=cmd_audit)
 
     # desktops
+    # tool: any MCP tool by name
+    p = sub.add_parser("tool", parents=[conn, write, yes], help="call any MCP tool by name (`drums tool --list` names them)",
+                       description="call any MCP tool by name, through the same code `drums mcp` runs")
+    p.add_argument("name", nargs="?", help="tool name, as in the MCP catalogue")
+    p.add_argument("--args", help="the tool's arguments as a JSON object")
+    p.add_argument("--url", help="the desktop gateway, for workspace and desktop tools (default DRUMS_URL)")
+    p.add_argument("--out", help="where an image result is written")
+    p.add_argument("--list", action="store_true", help="list every tool with its layer and scope")
+    p.set_defaults(func=lambda ctx: cmd_tool_list(ctx) if ctx.a.list or not ctx.a.name else cmd_tool(ctx))
+
     s = group("desktops", helps["desktops"])
     dconn = argparse.ArgumentParser(add_help=False)
     dconn.add_argument("--url", help="the desktop gateway (default DRUMS_URL)")
@@ -786,7 +873,8 @@ def add_verbs(sub, groups: dict, parents) -> None:
             p.add_argument("command")
             p.add_argument("--timeout", type=int)
     for verb, sp in s.choices.items():
-        sp.set_defaults(func=cmd_desktops, desktops_command=verb)
+        if verb != "restart":            # restart is a console route (a VERBS row), not the gateway
+            sp.set_defaults(func=cmd_desktops, desktops_command=verb)
 
     p = sub.add_parser("commands", parents=[conn], help="every command and option (with --json, for docs)")
     p.set_defaults(func=cmd_commands)
