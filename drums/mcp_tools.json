@@ -1,13 +1,17 @@
 {
-  "$comment": "Canonical Drums MCP tool list. Both servers (gateway /gw/mcp in TypeScript, `drums mcp` stdio in Python) load this file verbatim and must list exactly these tools with exactly these inputSchemas. `scope` is the API-key scope the gateway requires; `destructive` tools require `confirm: true`; `layer` is workspace or desktop. Desktop tools take `computer_id` (the Python server fills it from --env when bound).",
-  "version": "0.3",
+  "$comment": "Canonical Drums MCP tool list, catalogue 0.4. Both servers (gateway /gw/mcp in TypeScript, `drums mcp` stdio in Python) load this file verbatim and must list exactly these tools with exactly these inputSchemas; the copies in Drums-Labs/drums (services/gateway/src/mcp/tools.json) and Drums-Labs/drums-python-sdk (drums/mcp_tools.json) are byte-identical. `scope` is the API-key scope the tool needs (null: any key); `destructive` tools require `confirm: true`; `layer` is workspace (gateway /v1), console (the console API, described by `http`: path parameters in braces come from the arguments, {workspace} from the key, `query` and `body` name the arguments sent, `paginate` is server (limit and cursor go to the route) or client (the server pages the route's items with limit and an offset cursor)) or desktop. `gate` names a feature a workspace may not have yet; `handler` names a tool with its own code in both servers. Desktop tools take `computer_id` (the Python server fills it from --env when bound).",
+  "version": "0.4",
   "tools": [
     {
       "name": "list_templates",
       "layer": "workspace",
       "scope": "computers:read",
       "description": "List the templates (base desktop images) this workspace can start a computer from. Use a template's `checkpoint` as the `template` argument of create_computer.",
-      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
     },
     {
       "name": "list_computers",
@@ -17,8 +21,17 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "include_destroyed": { "type": "boolean", "description": "Also list destroyed computers (default false).", "default": false },
-          "limit": { "type": "integer", "minimum": 1, "maximum": 500, "default": 100 }
+          "include_destroyed": {
+            "type": "boolean",
+            "description": "Also list destroyed computers (default false).",
+            "default": false
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "default": 100
+          }
         },
         "additionalProperties": false
       }
@@ -31,14 +44,41 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "template": { "type": "string", "description": "A template checkpoint from list_templates (for example osworld-ubuntu) or a snapshot id from list_snapshots.", "minLength": 1, "maxLength": 200 },
-          "task_id": { "type": "string", "description": "With task_set_id: a task id of that set. Alone: an OSWorld task id from list_tasks. Its setup runs before the episode.", "maxLength": 200 },
-          "task_set_id": { "type": "string", "description": "A registered task set from list_task_sets; with task_id, the task to load from it.", "pattern": "^[0-9a-fA-F-]{36}$" },
-          "task": { "type": "object", "description": "A whole task document (OSWorld format: id, instruction, config, evaluator, ...) instead of task_id.", "additionalProperties": true },
-          "ttl_s": { "type": "integer", "description": "Lifetime in seconds; the computer is closed when it expires (0 or absent: the workspace default).", "minimum": 0, "maximum": 2592000 },
-          "setup": { "type": "boolean", "description": "Run the task's setup (default true when a task is given)." }
+          "template": {
+            "type": "string",
+            "description": "A template checkpoint from list_templates (for example osworld-ubuntu) or a snapshot id from list_snapshots.",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "task_id": {
+            "type": "string",
+            "description": "With task_set_id: a task id of that set. Alone: an OSWorld task id from list_tasks. Its setup runs before the episode.",
+            "maxLength": 200
+          },
+          "task_set_id": {
+            "type": "string",
+            "description": "A registered task set from list_task_sets; with task_id, the task to load from it.",
+            "pattern": "^[0-9a-fA-F-]{36}$"
+          },
+          "task": {
+            "type": "object",
+            "description": "A whole task document (OSWorld format: id, instruction, config, evaluator, ...) instead of task_id.",
+            "additionalProperties": true
+          },
+          "ttl_s": {
+            "type": "integer",
+            "description": "Lifetime in seconds; the computer is closed when it expires (0 or absent: the workspace default).",
+            "minimum": 0,
+            "maximum": 2592000
+          },
+          "setup": {
+            "type": "boolean",
+            "description": "Run the task's setup (default true when a task is given)."
+          }
         },
-        "required": ["template"],
+        "required": [
+          "template"
+        ],
         "additionalProperties": false
       }
     },
@@ -49,8 +89,17 @@
       "description": "Read one computer's record: state, validity verdict and reasons, task, lease, epoch.",
       "inputSchema": {
         "type": "object",
-        "properties": { "computer_id": { "type": "string", "description": "The computer id.", "minLength": 1, "maxLength": 64 } },
-        "required": ["computer_id"],
+        "properties": {
+          "computer_id": {
+            "type": "string",
+            "description": "The computer id.",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "computer_id"
+        ],
         "additionalProperties": false
       }
     },
@@ -63,10 +112,21 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "computer_id": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "confirm": { "type": "boolean", "description": "Must be true. Say so to the user before destroying.", "const": true }
+          "computer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "Must be true. Say so to the user before destroying.",
+            "const": true
+          }
         },
-        "required": ["computer_id", "confirm"],
+        "required": [
+          "computer_id",
+          "confirm"
+        ],
         "additionalProperties": false
       }
     },
@@ -75,7 +135,11 @@
       "layer": "workspace",
       "scope": "computers:read",
       "description": "List the saved desktop states (snapshots) of this workspace. A snapshot id can be the `template` of create_computer.",
-      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
     },
     {
       "name": "create_snapshot",
@@ -85,10 +149,20 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "computer_id": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "name": { "type": "string", "description": "A name for the snapshot (optional).", "maxLength": 80 }
+          "computer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "description": "A name for the snapshot (optional).",
+            "maxLength": 80
+          }
         },
-        "required": ["computer_id"],
+        "required": [
+          "computer_id"
+        ],
         "additionalProperties": false
       }
     },
@@ -101,10 +175,20 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "snapshot_id": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "confirm": { "type": "boolean", "const": true }
+          "snapshot_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "confirm": {
+            "type": "boolean",
+            "const": true
+          }
         },
-        "required": ["snapshot_id", "confirm"],
+        "required": [
+          "snapshot_id",
+          "confirm"
+        ],
         "additionalProperties": false
       }
     },
@@ -116,8 +200,17 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "domain": { "type": "string", "description": "Filter by domain (for example chrome, os, libreoffice_calc).", "maxLength": 80 },
-          "limit": { "type": "integer", "minimum": 1, "maximum": 2000, "default": 200 }
+          "domain": {
+            "type": "string",
+            "description": "Filter by domain (for example chrome, os, libreoffice_calc).",
+            "maxLength": 80
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2000,
+            "default": 200
+          }
         },
         "additionalProperties": false
       }
@@ -129,8 +222,16 @@
       "description": "Read one task document (instruction, setup, checker).",
       "inputSchema": {
         "type": "object",
-        "properties": { "task_id": { "type": "string", "minLength": 1, "maxLength": 200 } },
-        "required": ["task_id"],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "task_id"
+        ],
         "additionalProperties": false
       }
     },
@@ -141,7 +242,14 @@
       "description": "List the task sets this workspace can use: the ones it registered (console Tasks page, POST /v1/task-sets, the drums-verifiers task factory) and the platform sets, with id, name, task_count and validation. get_task_set lists a set's task ids.",
       "inputSchema": {
         "type": "object",
-        "properties": { "limit": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 } },
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          }
+        },
         "additionalProperties": false
       }
     },
@@ -152,25 +260,15 @@
       "description": "One task set with its items (task_id, instruction, related_apps). Pass its id as task_set_id and an item's task_id to create_computer or load_task to run that task.",
       "inputSchema": {
         "type": "object",
-        "properties": { "task_set_id": { "type": "string", "pattern": "^[0-9a-fA-F-]{36}$" } },
-        "required": ["task_set_id"],
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "load_task",
-      "layer": "desktop",
-      "scope": "computers:write",
-      "description": "Load a task into a running computer (runs its setup and starts a new episode): `task` (a whole task document), `task_set_id` + `task_id` (a task of a registered set), or `task_id` alone (an OSWorld task). After this, `verify` scores the desktop against this task's checker.",
-      "inputSchema": {
-        "type": "object",
         "properties": {
-          "computer_id": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "task_id": { "type": "string", "description": "With task_set_id: a task id of that set. Alone: an OSWorld task id from list_tasks.", "maxLength": 200 },
-          "task_set_id": { "type": "string", "description": "A registered task set from list_task_sets; with task_id, the task to load from it.", "pattern": "^[0-9a-fA-F-]{36}$" },
-          "task": { "type": "object", "description": "A whole task document (OSWorld format) instead of task_id.", "additionalProperties": true }
+          "task_set_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F-]{36}$"
+          }
         },
-        "required": ["computer_id"],
+        "required": [
+          "task_set_id"
+        ],
         "additionalProperties": false
       }
     },
@@ -182,8 +280,17 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "status": { "type": "string", "description": "Filter by status (queued, running, completed, failed, cancelled).", "maxLength": 40 },
-          "limit": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 }
+          "status": {
+            "type": "string",
+            "description": "Filter by status (queued, running, completed, failed, cancelled).",
+            "maxLength": 40
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          }
         },
         "additionalProperties": false
       }
@@ -196,10 +303,20 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "spec": { "type": "object", "description": "The RunSpec, the same document the console's New run form submits.", "additionalProperties": true },
-          "idempotency_key": { "type": "string", "description": "Resubmitting with the same key returns the same run.", "maxLength": 128 }
+          "spec": {
+            "type": "object",
+            "description": "The RunSpec, the same document the console's New run form submits.",
+            "additionalProperties": true
+          },
+          "idempotency_key": {
+            "type": "string",
+            "description": "Resubmitting with the same key returns the same run.",
+            "maxLength": 128
+          }
         },
-        "required": ["spec"],
+        "required": [
+          "spec"
+        ],
         "additionalProperties": false
       }
     },
@@ -210,8 +327,16 @@
       "description": "Read a run's status and results: status, stop reason, attempt counts (done, succeeded, verified valid), metrics and the last events.",
       "inputSchema": {
         "type": "object",
-        "properties": { "run_id": { "type": "string", "minLength": 1, "maxLength": 64 } },
-        "required": ["run_id"],
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "run_id"
+        ],
         "additionalProperties": false
       }
     },
@@ -223,8 +348,16 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "status": { "type": "string", "maxLength": 40 },
-          "limit": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 }
+          "status": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          }
         },
         "additionalProperties": false
       }
@@ -237,10 +370,18 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "spec": { "type": "object", "additionalProperties": true },
-          "idempotency_key": { "type": "string", "maxLength": 128 }
+          "spec": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 128
+          }
         },
-        "required": ["spec"],
+        "required": [
+          "spec"
+        ],
         "additionalProperties": false
       }
     },
@@ -251,52 +392,107 @@
       "description": "Read an evaluation's status and results (per-task success and verified validity).",
       "inputSchema": {
         "type": "object",
-        "properties": { "run_id": { "type": "string", "minLength": 1, "maxLength": 64 } },
-        "required": ["run_id"],
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "run_id"
+        ],
         "additionalProperties": false
       }
     },
     {
       "name": "list_api_keys",
       "layer": "workspace",
-      "scope": null,
-      "description": "List this workspace's API keys (metadata only: id, name, prefix, scopes, created, last used, expiry; never a secret).",
-      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+      "scope": "keys:admin",
+      "description": "List this workspace's API keys (metadata only: id, name, prefix, scopes, created, last used, expiry; never a secret). Needs keys:admin.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
     },
     {
       "name": "create_api_key",
       "layer": "workspace",
-      "scope": null,
-      "description": "Create an API key in this workspace. The plaintext key is in this reply once and nowhere else. Scopes cannot exceed the calling key's own scopes.",
+      "scope": "keys:admin",
+      "description": "Create an API key in this workspace (owners and admins, with a key that holds keys:admin). The plaintext key is in this reply once and nowhere else: hand it to the user. The new key's scopes cannot exceed the calling key's, and it cannot outlive the calling key: give expires_in_days when the calling key expires.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
           "scopes": {
             "type": "array",
-            "items": { "type": "string", "enum": ["computers:read", "computers:write", "runs:read", "runs:write", "templates:read", "templates:write", "usage:read", "audit:read"] },
+            "items": {
+              "type": "string",
+              "enum": [
+                "computers:read",
+                "computers:write",
+                "runs:read",
+                "runs:write",
+                "templates:read",
+                "templates:write",
+                "usage:read",
+                "audit:read",
+                "projects:read",
+                "projects:write",
+                "evals:write",
+                "training:write",
+                "keys:admin",
+                "billing:read",
+                "billing:write_caps",
+                "members:read",
+                "secrets:read",
+                "secrets:write"
+              ]
+            },
             "minItems": 1,
             "uniqueItems": true
           },
-          "expires_in_days": { "type": "integer", "minimum": 1, "maximum": 365 }
+          "expires_in_days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          }
         },
-        "required": ["name", "scopes"],
+        "required": [
+          "name",
+          "scopes"
+        ],
         "additionalProperties": false
       }
     },
     {
       "name": "revoke_api_key",
       "layer": "workspace",
-      "scope": null,
+      "scope": "keys:admin",
       "destructive": true,
-      "description": "Revoke an API key; it is refused on its next call. Destructive: refused unless confirm is true.",
+      "description": "Revoke an API key; it is refused on its next call. Destructive: refused unless confirm is true. Needs keys:admin; a key cannot revoke itself.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "key_id": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "confirm": { "type": "boolean", "const": true }
+          "key_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "confirm": {
+            "type": "boolean",
+            "const": true
+          }
         },
-        "required": ["key_id", "confirm"],
+        "required": [
+          "key_id",
+          "confirm"
+        ],
         "additionalProperties": false
       }
     },
@@ -308,10 +504,174 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "action": { "type": "string", "description": "Filter by action prefix, for example mcp or computer.create.", "pattern": "^[a-z_]+(\\.[a-z_.]+)?$", "maxLength": 80 },
-          "limit": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 },
-          "cursor": { "type": "string", "description": "next_cursor from the previous page.", "maxLength": 200 }
+          "action": {
+            "type": "string",
+            "description": "Filter by action prefix, for example mcp or computer.create.",
+            "pattern": "^[a-z_]+(\\.[a-z_.]+)?$",
+            "maxLength": 80
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "description": "next_cursor from the previous page.",
+            "maxLength": 200
+          }
         },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_projects",
+      "layer": "workspace",
+      "scope": "projects:read",
+      "description": "List the training projects in this workspace: id, slug, name, the job it is for, target, status and created_at. Use a project's slug as the `project` argument of the other project tools.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_project",
+      "layer": "workspace",
+      "scope": "projects:read",
+      "description": "Read one project by slug, with its loop counts: frozen task-set versions, evaluation reports (and how many completed), and training runs (null when no trainer is connected to the platform).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project slug (list_projects shows it)."
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_task_set_versions",
+      "layer": "workspace",
+      "scope": "projects:read",
+      "description": "List a project's task-set versions, newest first: id, name, version, split, status (draft or frozen), task_count and digest (null for a held-out version: sealed). Evaluations and training runs use a frozen version.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_eval_reports",
+      "layer": "workspace",
+      "scope": "projects:read",
+      "description": "List a project's evaluation reports, newest first: id, model, task-set version, status, success rate with its confidence interval, cost and when. A report may be queued when no eval worker is connected.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_eval_report",
+      "layer": "workspace",
+      "scope": "projects:read",
+      "description": "Read one evaluation report: the aggregate (rate, interval, cost, tokens, steps, failure labels) and its task-set version. Per-task rows are included only when the version is not held-out; for a held-out report the rows are null and sealed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "report_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "project",
+          "report_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "compare_reports",
+      "layer": "workspace",
+      "scope": "projects:read",
+      "description": "Compare 2 to 5 evaluation reports of one project that are on the same frozen task-set version: success-rate deltas, whether the confidence intervals overlap, and per-task differences when the rows are available. Refuses reports on different versions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "report_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "minItems": 2,
+            "maxItems": 5,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "project",
+          "report_ids"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_training_runs",
+      "layer": "workspace",
+      "scope": "projects:read",
+      "description": "List a project's training runs, newest first: id, name, base model, task-set version, compute target, status, steps, tokens and cost. Read one with get_training_run; start one with start_training_run.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "project"
+        ],
         "additionalProperties": false
       }
     },
@@ -320,28 +680,2490 @@
       "layer": "workspace",
       "scope": "projects:read",
       "description": "List the workspace's app accounts: logins for apps behind a sign-in that environments use. Metadata only: app, label, user name, sign-in method, status and how many episodes may use it at once. Never a secret.",
-      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
     },
     {
       "name": "request_app_credentials",
       "layer": "workspace",
       "scope": "projects:write",
       "description": "Make a single-use secure entry link (15 minutes) on the console where an owner or admin of the workspace enters an app account's credentials; their browser encrypts them to the eval workers. Pass app and label for a new account, or account_id for a new secret. Returns the link and its id; never ask anyone to paste a password, code or cookie into a chat.",
-      "inputSchema": {"type": "object", "properties": {"app": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,47}$", "description": "Short app name, e.g. figma."}, "label": {"type": "string", "minLength": 1, "maxLength": 80, "description": "Which account, e.g. Design QA 1."}, "account_id": {"type": "string", "format": "uuid", "description": "An existing account, for a new secret."}}, "additionalProperties": false}
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,47}$",
+            "description": "Short app name, e.g. figma."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Which account, e.g. Design QA 1."
+          },
+          "account_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "An existing account, for a new secret."
+          }
+        },
+        "additionalProperties": false
+      }
     },
     {
       "name": "get_app_credentials_request",
       "layer": "workspace",
       "scope": "projects:read",
       "description": "The state of a secure entry link from request_app_credentials: pending, received (with the account id), expired or cancelled. Never returns a secret.",
-      "inputSchema": {"type": "object", "properties": {"link_id": {"type": "string", "format": "uuid"}}, "required": ["link_id"], "additionalProperties": false}
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "link_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "link_id"
+        ],
+        "additionalProperties": false
+      }
     },
     {
       "name": "request_managed_account",
       "layer": "workspace",
       "scope": "projects:write",
       "description": "Ask for a Drums-managed account of an app (owners and admins). Drums staff set it up by hand where the app's terms allow; it serves only this workspace and is billed monthly while assigned.",
-      "inputSchema": {"type": "object", "properties": {"app": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,47}$"}, "note": {"type": "string", "maxLength": 500}}, "required": ["app"], "additionalProperties": false}
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,47}$"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "app"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "whoami",
+      "layer": "console",
+      "scope": null,
+      "description": "Who this key is: workspace slug, the owner's role, the key's id, prefix, scopes and expiry. Call it first: other tools need the scopes it lists, and a 403 from them names the missing scope. Example reply: {\"workspace\": {\"slug\": \"acme\"}, \"role\": \"admin\", \"key\": {\"prefix\": \"drums_sk_abcd\", \"scopes\": [\"projects:read\"]}}.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/-/key"
+      }
+    },
+    {
+      "name": "create_project",
+      "layer": "console",
+      "scope": "projects:write",
+      "description": "Create a project: the job a model should learn and where the result goes. Example: {\"name\": \"Invoice filing\", \"job\": \"File each PDF invoice into the right folder\", \"target\": {\"kind\": \"hosted\"}}. target.kind is hosted (Drums serves it), download (weights; optional format safetensors|gguf) or device ({\"kind\": \"device\", \"device\": \"M3 Max\", \"memory_gb\": 64}). Returns the project with its slug.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,46}[a-z0-9]$",
+            "description": "Optional; made from the name when omitted."
+          },
+          "job": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "One or two sentences: what the model should do."
+          },
+          "target": {
+            "type": "object",
+            "description": "{\"kind\": \"hosted\"} | {\"kind\": \"download\", \"format\": \"safetensors\"} | {\"kind\": \"device\", \"device\": \"...\"}"
+          }
+        },
+        "required": [
+          "name",
+          "job",
+          "target"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects",
+        "body": [
+          "name",
+          "slug",
+          "job",
+          "target"
+        ]
+      }
+    },
+    {
+      "name": "update_project",
+      "layer": "console",
+      "scope": "projects:write",
+      "description": "Change a project's settings (owners and admins). Send only what changes. allow_external_models lets evaluations call a model outside Drums; held_out_evals_per_day caps held-out evaluations (0 to 100); budget_usd caps the project's spend (null: none). Example: {\"project\": \"invoices\", \"allow_external_models\": true}.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "job": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "target": {
+            "type": "object"
+          },
+          "allow_external_models": {
+            "type": "boolean"
+          },
+          "budget_usd": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "held_out_evals_per_day": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "PATCH",
+        "path": "/api/w/{workspace}/projects/{project}",
+        "body": [
+          "name",
+          "job",
+          "target",
+          "allow_external_models",
+          "budget_usd",
+          "held_out_evals_per_day"
+        ]
+      }
+    },
+    {
+      "name": "archive_project",
+      "layer": "console",
+      "scope": "projects:write",
+      "description": "Archive a project (owners and admins): it becomes read-only and leaves the default list. Undo with unarchive_project.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects/{project}/archive"
+      }
+    },
+    {
+      "name": "unarchive_project",
+      "layer": "console",
+      "scope": "projects:write",
+      "description": "Unarchive a project (owners and admins): it is writable and listed again.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "DELETE",
+        "path": "/api/w/{workspace}/projects/{project}/archive"
+      }
+    },
+    {
+      "name": "delete_project",
+      "layer": "console",
+      "scope": "projects:write",
+      "destructive": true,
+      "description": "Delete a project (owners and admins). Refused while an evaluation or training run is queued or running or a deployment is live: cancel or stop those first. Its records stay in the audit log. Destructive: needs confirm: true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "confirm": {
+            "type": "boolean",
+            "const": true,
+            "description": "Must be true. Tell the user what this stops or deletes, and get their go-ahead, before calling."
+          }
+        },
+        "required": [
+          "project",
+          "confirm"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "DELETE",
+        "path": "/api/w/{workspace}/projects/{project}"
+      }
+    },
+    {
+      "name": "list_environments",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "List a project's environments (where a task runs: kind, backend, version, status).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50,
+            "description": "Page size."
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "next_cursor from the previous page; omit for the first page."
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/environments",
+        "paginate": "client"
+      }
+    },
+    {
+      "name": "create_environment",
+      "layer": "console",
+      "scope": "projects:write",
+      "description": "Add an environment, or the next version of one with the same name. Example for an OSWorld desktop: {\"project\": \"invoices\", \"name\": \"ubuntu-desktop\", \"kind\": \"desktop\", \"backend\": \"drumsd\"}. network defaults to {\"mode\": \"off\"}.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "desktop",
+              "browser",
+              "api",
+              "custom"
+            ]
+          },
+          "backend": {
+            "type": "string",
+            "enum": [
+              "drumsd",
+              "modal",
+              "daytona",
+              "e2b",
+              "ssh"
+            ]
+          },
+          "recipe": {
+            "type": "object",
+            "description": "Backend-specific settings; {} for drumsd."
+          },
+          "network": {
+            "type": "object",
+            "description": "{\"mode\": \"off\"} or {\"mode\": \"allow\", \"hosts\": [\"example.com\"]}."
+          }
+        },
+        "required": [
+          "project",
+          "name",
+          "kind",
+          "backend"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects/{project}/environments",
+        "body": [
+          "name",
+          "kind",
+          "backend",
+          "recipe",
+          "network"
+        ]
+      }
+    },
+    {
+      "name": "retire_environment",
+      "layer": "console",
+      "scope": "projects:write",
+      "destructive": true,
+      "description": "Retire an environment no live task uses (refused with in_use while one does). Destructive: needs confirm: true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "environment_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The environment id (a UUID)."
+          },
+          "confirm": {
+            "type": "boolean",
+            "const": true,
+            "description": "Must be true. Tell the user what this stops or deletes, and get their go-ahead, before calling."
+          }
+        },
+        "required": [
+          "project",
+          "environment_id",
+          "confirm"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects/{project}/environments/{environment_id}/retire"
+      }
+    },
+    {
+      "name": "list_verifiers",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "List a project's verifiers (the checkers that score a task's end state).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50,
+            "description": "Page size."
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "next_cursor from the previous page; omit for the first page."
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/verifiers",
+        "paginate": "client"
+      }
+    },
+    {
+      "name": "create_verifier",
+      "layer": "console",
+      "scope": "projects:write",
+      "description": "Add a verifier, or the next version of one with the same name. kind: state_check (a checker reads the desktop's end state), reference_match, rubric_judge or composite. Example: {\"project\": \"invoices\", \"name\": \"osworld-checker\", \"kind\": \"state_check\", \"spec\": {\"runner\": \"osworld\"}}.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "state_check",
+              "reference_match",
+              "rubric_judge",
+              "composite"
+            ]
+          },
+          "spec": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "project",
+          "name",
+          "kind",
+          "spec"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects/{project}/verifiers",
+        "body": [
+          "name",
+          "kind",
+          "spec"
+        ]
+      }
+    },
+    {
+      "name": "list_project_tasks",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "List a project's tasks, newest first: key, title, split, status (draft until its verifier check passes, then ready) and the check's results. Held-out task content is never returned. Filter with split and status.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "split": {
+            "type": "string",
+            "enum": [
+              "train",
+              "validation",
+              "held_out"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "ready",
+              "retired"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50,
+            "description": "Page size."
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "next_cursor from the previous page; omit for the first page."
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/tasks",
+        "query": [
+          "split",
+          "status"
+        ],
+        "paginate": "server"
+      }
+    },
+    {
+      "name": "get_project_task",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "Read one task with its verifier check: gold_passed (the reference solution scored 1), noop_failed (doing nothing scored 0), repeat_agreed (the gold end state scored the same 5 more times) and error. A held-out task comes back sealed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "task_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The task id (a UUID)."
+          }
+        },
+        "required": [
+          "project",
+          "task_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/tasks/{task_id}"
+      }
+    },
+    {
+      "name": "create_project_task",
+      "layer": "console",
+      "scope": "projects:write",
+      "description": "Add a task (saved as draft; the worker then runs its verifier check). body holds the instruction, setup and the reference solution: {\"instruction\": \"Rename report.txt to final.txt\", \"setup\": {...}, \"expected\": {\"gold_actions\": [...]}}. Write one task per near miss too (a reference solution that is almost right): it must stay draft, which proves the checker is strict. Held-out tasks are sealed on save.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,200}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "split": {
+            "type": "string",
+            "enum": [
+              "train",
+              "validation",
+              "held_out"
+            ]
+          },
+          "environment_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The environment id (a UUID)."
+          },
+          "verifier_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The verifier id (a UUID)."
+          },
+          "family": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "body": {
+            "type": "object",
+            "description": "The task document."
+          }
+        },
+        "required": [
+          "project",
+          "key",
+          "title",
+          "split",
+          "environment_id",
+          "verifier_id",
+          "body"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects/{project}/tasks",
+        "body": [
+          "key",
+          "title",
+          "split",
+          "environment_id",
+          "verifier_id",
+          "family",
+          "seed",
+          "body"
+        ]
+      }
+    },
+    {
+      "name": "recheck_task",
+      "layer": "console",
+      "scope": "projects:write",
+      "description": "Run a draft task's verifier check again after one that failed or could not run on the host (at most 3 times a task an hour). Poll get_project_task to see the new result.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "task_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The task id (a UUID)."
+          }
+        },
+        "required": [
+          "project",
+          "task_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects/{project}/tasks/{task_id}/check"
+      }
+    },
+    {
+      "name": "get_task_set_version",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "Read one frozen task set version with its tasks (held-out task content stays sealed).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "version_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The task set version id (a UUID)."
+          }
+        },
+        "required": [
+          "project",
+          "version_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/task-set-versions/{version_id}"
+      }
+    },
+    {
+      "name": "freeze_task_set_version",
+      "layer": "console",
+      "scope": "projects:write",
+      "description": "Freeze the ready tasks of one split as the next version of a named task set. Evaluations and training runs use frozen versions only. Omit task_ids to take every ready task of the split. Example: {\"project\": \"invoices\", \"name\": \"main\", \"split\": \"held_out\"}.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "split": {
+            "type": "string",
+            "enum": [
+              "train",
+              "validation",
+              "held_out"
+            ]
+          },
+          "task_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "minItems": 1,
+            "maxItems": 2000,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "project",
+          "name",
+          "split"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects/{project}/task-set-versions",
+        "body": [
+          "name",
+          "split",
+          "task_ids"
+        ]
+      }
+    },
+    {
+      "name": "export_task_set_version",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "Export a frozen train version as tasks.jsonl (one task per line) for a trainer on your own compute. Refused (409) with each task's reason when it cannot be exported. Held-out versions are never exported.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "version_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The task set version id (a UUID)."
+          }
+        },
+        "required": [
+          "project",
+          "version_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/task-set-versions/{version_id}/train-export"
+      },
+      "handler": "text"
+    },
+    {
+      "name": "create_eval_report",
+      "layer": "console",
+      "scope": "evals:write",
+      "description": "Open an evaluation: a model attempts every task of a frozen version `seeds` times; the reply is the queued report (follow it with watch_eval_report). subject is {\"kind\": \"base_model\", \"base_model_id\": \"<id from list_base_models>\"} or {\"kind\": \"external_endpoint\", \"label\": \"my-model\", \"endpoint_host\": \"api.example.com\", \"model\": \"m-1\", \"secret_ref_id\": \"<from list_secret_refs>\"} (the project must allow external models). Costs money: set max_usd. Held-out versions count against the project's daily cap.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "task_set_version_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The task set version id (a UUID)."
+          },
+          "subject": {
+            "type": "object"
+          },
+          "seeds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "default": 3
+          },
+          "max_usd": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 100000
+          }
+        },
+        "required": [
+          "project",
+          "task_set_version_id",
+          "subject"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects/{project}/eval-reports",
+        "body": [
+          "task_set_version_id",
+          "subject",
+          "seeds",
+          "max_usd"
+        ]
+      }
+    },
+    {
+      "name": "watch_eval_report",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "Wait until an evaluation report changes or ends (up to timeout_s), then return its status, progress (attempts done of total, valid, succeeded), success rate with its interval, cost, and done: true once it is completed, failed or cancelled. Call again while done is false.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "report_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The evaluation report id (a UUID)."
+          },
+          "timeout_s": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 25,
+            "description": "Seconds to wait for a change before returning (at most 50). Call again with the same id to keep watching."
+          }
+        },
+        "required": [
+          "project",
+          "report_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/eval-reports/{report_id}"
+      },
+      "handler": "watch_eval_report"
+    },
+    {
+      "name": "cancel_eval_report",
+      "layer": "console",
+      "scope": "evals:write",
+      "destructive": true,
+      "description": "Cancel a queued or running evaluation: no new attempt starts; finished attempts keep their results. Destructive: needs confirm: true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "report_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The evaluation report id (a UUID)."
+          },
+          "confirm": {
+            "type": "boolean",
+            "const": true,
+            "description": "Must be true. Tell the user what this stops or deletes, and get their go-ahead, before calling."
+          }
+        },
+        "required": [
+          "project",
+          "report_id",
+          "confirm"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects/{project}/eval-reports/{report_id}/cancel"
+      }
+    },
+    {
+      "name": "get_eval_attempt",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "One attempt of an evaluation (a task and a seed): its result and its recorded steps (action and screenshot), ten at a time after step `after`. Not for a held-out report. Use it to see why a task failed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "report_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The evaluation report id (a UUID)."
+          },
+          "task_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The task id (a UUID)."
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "after": {
+            "type": "integer",
+            "minimum": -1,
+            "description": "Return steps after this step number; omit for the first ten."
+          }
+        },
+        "required": [
+          "project",
+          "report_id",
+          "task_id",
+          "seed"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/eval-reports/{report_id}/attempts/{task_id}/{seed}",
+        "query": [
+          "after"
+        ]
+      }
+    },
+    {
+      "name": "start_training_run",
+      "layer": "console",
+      "scope": "training:write",
+      "description": "Queue a training run on a frozen train version. compute_target: drums_managed (Drums GPUs: Drums trains, picks the best checkpoint on validation, deploys it and evaluates base vs trained on held-out; pass managed: {validation_version_id, heldout_version_id, gpu_cap_usd}) or own_modal / own_gpu_box (your compute; the reply carries the rl-config.toml and the commands to start it). config: {\"algorithm\": \"grpo\", \"budget\": {\"unit\": \"steps\", \"amount\": 64}, \"max_turns_per_attempt\": 15, \"seeds\": 1, \"checkpoint_every_steps\": 8}. Give base_model or custom_model_id. Follow with watch_training_run. If Drums GPUs are not enabled for the workspace the error says so.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "task_set_version_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The train task set version id (a UUID)."
+          },
+          "base_model": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$"
+          },
+          "custom_model_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The custom model id (a UUID)."
+          },
+          "config": {
+            "type": "object"
+          },
+          "compute_target": {
+            "type": "string",
+            "enum": [
+              "drums_managed",
+              "own_modal",
+              "own_gpu_box"
+            ]
+          },
+          "desktop_runtime": {
+            "type": "string",
+            "enum": [
+              "drums_cloud",
+              "own_host"
+            ]
+          },
+          "compute": {
+            "type": "object",
+            "description": "{desktops, hours, usd, gpu_usd} for your compute."
+          },
+          "record_episodes": {
+            "type": "boolean"
+          },
+          "managed": {
+            "type": "object",
+            "description": "drums_managed only: {validation_version_id, heldout_version_id, gpu_cap_usd (default 150)}."
+          }
+        },
+        "required": [
+          "project",
+          "name",
+          "task_set_version_id",
+          "config",
+          "compute_target"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects/{project}/training-runs",
+        "body": [
+          "name",
+          "task_set_version_id",
+          "base_model",
+          "custom_model_id",
+          "config",
+          "compute_target",
+          "desktop_runtime",
+          "compute",
+          "record_episodes",
+          "managed"
+        ]
+      },
+      "handler": "start_training_run"
+    },
+    {
+      "name": "get_training_run",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "Read one training run: status and reason, steps, checkpoints with their validation scores, trainer report, cost, the commands for your compute, and for a Drums GPUs run the `managed` block (phase, queue_position, gpu spend, chosen checkpoint, deployment_id, base_report_id, trained_report_id).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The training run id (a UUID)."
+          }
+        },
+        "required": [
+          "project",
+          "run_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/training-runs/{run_id}"
+      }
+    },
+    {
+      "name": "watch_training_run",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "Wait until a training run changes or ends (up to timeout_s): status, managed phase and queue position, latest step and validation points, and done: true once it succeeded, failed or was cancelled. Call again while done is false.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The training run id (a UUID)."
+          },
+          "timeout_s": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 25,
+            "description": "Seconds to wait for a change before returning (at most 50). Call again with the same id to keep watching."
+          }
+        },
+        "required": [
+          "project",
+          "run_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/training-runs/{run_id}"
+      },
+      "handler": "watch_training_run"
+    },
+    {
+      "name": "cancel_training_run",
+      "layer": "console",
+      "scope": "training:write",
+      "destructive": true,
+      "description": "Cancel a queued or running training run (a Drums GPUs run stops its GPUs at the next check). Destructive: needs confirm: true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The training run id (a UUID)."
+          },
+          "confirm": {
+            "type": "boolean",
+            "const": true,
+            "description": "Must be true. Tell the user what this stops or deletes, and get their go-ahead, before calling."
+          }
+        },
+        "required": [
+          "project",
+          "run_id",
+          "confirm"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects/{project}/training-runs/{run_id}/cancel"
+      }
+    },
+    {
+      "name": "list_training_episodes",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "The recorded episodes of a run's latest steps: step, task, reward, pass or fail and frame count. Use it to watch what the model actually does while it trains (look for shortcuts such as a terminal command that games the checker).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The training run id (a UUID)."
+          },
+          "steps": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 6
+          }
+        },
+        "required": [
+          "project",
+          "run_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/training-runs/{run_id}/episodes",
+        "query": [
+          "steps"
+        ]
+      }
+    },
+    {
+      "name": "get_training_episode",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "One recorded episode of a training run: task, step, reward, pass or fail and every action the model took.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The training run id (a UUID)."
+          },
+          "episode_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The episode id (a UUID)."
+          }
+        },
+        "required": [
+          "project",
+          "run_id",
+          "episode_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/training-runs/{run_id}/episodes/{episode_id}"
+      }
+    },
+    {
+      "name": "get_training_episode_frame",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "One frame (screenshot) of a recorded episode, as an image.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The training run id (a UUID)."
+          },
+          "episode_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The episode id (a UUID)."
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          }
+        },
+        "required": [
+          "project",
+          "run_id",
+          "episode_id",
+          "index"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/training-runs/{run_id}/episodes/{episode_id}/frames/{index}"
+      },
+      "handler": "image"
+    },
+    {
+      "name": "set_training_recording",
+      "layer": "console",
+      "scope": "training:write",
+      "description": "Turn episode recording on or off for a run that has not ended.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The training run id (a UUID)."
+          },
+          "record_episodes": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project",
+          "run_id",
+          "record_episodes"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "PATCH",
+        "path": "/api/w/{workspace}/projects/{project}/training-runs/{run_id}/recording",
+        "body": [
+          "record_episodes"
+        ]
+      }
+    },
+    {
+      "name": "list_deployments",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "List a project's deployments: id, model, mode (hosted or self_hosted), served_by_drums, status (requested, provisioning, live, stopped, failed) and endpoint_url once live.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50,
+            "description": "Page size."
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "next_cursor from the previous page; omit for the first page."
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/deployments",
+        "paginate": "client"
+      }
+    },
+    {
+      "name": "get_deployment",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "Read one deployment with the checkpoint it serves and its endpoint_url once live.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "deployment_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The deployment id (a UUID)."
+          }
+        },
+        "required": [
+          "project",
+          "deployment_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/deployments/{deployment_id}"
+      }
+    },
+    {
+      "name": "create_deployment",
+      "layer": "console",
+      "scope": "training:write",
+      "description": "Request a deployment of a checkpoint (source {\"kind\": \"checkpoint\", \"checkpoint_id\": ...}) or an open-weights base model ({\"kind\": \"base_model\", \"base_model\": \"qwen3.5-27b\"}); mode hosted or self_hosted. A Drums GPUs run deploys its chosen checkpoint by itself: read deployment_id from get_training_run instead. Follow with watch_deployment.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "source": {
+            "type": "object"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "hosted",
+              "self_hosted"
+            ]
+          }
+        },
+        "required": [
+          "project",
+          "name",
+          "source",
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects/{project}/deployments",
+        "body": [
+          "name",
+          "source",
+          "mode"
+        ]
+      }
+    },
+    {
+      "name": "watch_deployment",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "Wait until a deployment changes (up to timeout_s): status and endpoint_url, done: true once it is live, stopped or failed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "deployment_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The deployment id (a UUID)."
+          },
+          "timeout_s": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 25,
+            "description": "Seconds to wait for a change before returning (at most 50). Call again with the same id to keep watching."
+          }
+        },
+        "required": [
+          "project",
+          "deployment_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/deployments/{deployment_id}"
+      },
+      "handler": "watch_deployment"
+    },
+    {
+      "name": "stop_deployment",
+      "layer": "console",
+      "scope": "training:write",
+      "destructive": true,
+      "description": "Stop a deployment (its endpoint stops answering) or withdraw a request. Destructive: needs confirm: true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "deployment_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The deployment id (a UUID)."
+          },
+          "confirm": {
+            "type": "boolean",
+            "const": true,
+            "description": "Must be true. Tell the user what this stops or deletes, and get their go-ahead, before calling."
+          }
+        },
+        "required": [
+          "project",
+          "deployment_id",
+          "confirm"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects/{project}/deployments/{deployment_id}/stop"
+      }
+    },
+    {
+      "name": "try_deployment",
+      "layer": "console",
+      "scope": "evals:write",
+      "description": "Try a live deployment once on one task of a frozen train or validation version (never held-out). Returns the queued report; follow it with get_eval_attempt (seed 0).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "deployment_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The deployment id (a UUID)."
+          },
+          "task_set_version_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The task set version id (a UUID)."
+          },
+          "task_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The task id (a UUID)."
+          },
+          "secret_ref_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The secret ref id (a UUID)."
+          }
+        },
+        "required": [
+          "project",
+          "deployment_id",
+          "task_set_version_id",
+          "task_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects/{project}/deployments/{deployment_id}/try",
+        "body": [
+          "task_set_version_id",
+          "task_id",
+          "secret_ref_id"
+        ]
+      }
+    },
+    {
+      "name": "list_endpoint_keys",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "List a Drums-served deployment's endpoint keys (drums_ep_...): id, name, prefix, created_at, installed_at (null until the endpoint accepts it, about a minute) and revoked_at. Never the key itself.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "deployment_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The deployment id (a UUID)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50,
+            "description": "Page size."
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "next_cursor from the previous page; omit for the first page."
+          }
+        },
+        "required": [
+          "project",
+          "deployment_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/deployments/{deployment_id}/keys",
+        "paginate": "client"
+      },
+      "gate": "managed_training"
+    },
+    {
+      "name": "create_endpoint_key",
+      "layer": "console",
+      "scope": "training:write",
+      "description": "Make a key for calling a Drums-served deployment's endpoint (Authorization: Bearer drums_ep_...). The key is in this reply once and never again: hand it to the user to store; do not write it to a file or a chat log. It works once installed_at is set.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "deployment_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The deployment id (a UUID)."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "project",
+          "deployment_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects/{project}/deployments/{deployment_id}/keys",
+        "body": [
+          "name"
+        ]
+      },
+      "gate": "managed_training"
+    },
+    {
+      "name": "revoke_endpoint_key",
+      "layer": "console",
+      "scope": "training:write",
+      "destructive": true,
+      "description": "Revoke an endpoint key; calls with it are refused. Destructive: needs confirm: true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "deployment_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The deployment id (a UUID)."
+          },
+          "key_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The endpoint key id (a UUID)."
+          },
+          "confirm": {
+            "type": "boolean",
+            "const": true,
+            "description": "Must be true. Tell the user what this stops or deletes, and get their go-ahead, before calling."
+          }
+        },
+        "required": [
+          "project",
+          "deployment_id",
+          "key_id",
+          "confirm"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "DELETE",
+        "path": "/api/w/{workspace}/projects/{project}/deployments/{deployment_id}/keys/{key_id}"
+      },
+      "gate": "managed_training"
+    },
+    {
+      "name": "list_base_models",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "Base models the workspace can evaluate or train: the platform's and its own. Use an id as subject.base_model_id of create_eval_report and a model id as base_model of start_training_run.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50,
+            "description": "Page size."
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "next_cursor from the previous page; omit for the first page."
+          }
+        },
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/-/base-models",
+        "paginate": "client"
+      }
+    },
+    {
+      "name": "list_custom_models",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "The workspace's own models added from Hugging Face, each pinned to a commit.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50,
+            "description": "Page size."
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "next_cursor from the previous page; omit for the first page."
+          }
+        },
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/-/custom-models",
+        "paginate": "client"
+      }
+    },
+    {
+      "name": "add_custom_model",
+      "layer": "console",
+      "scope": "projects:write",
+      "description": "Check a public Hugging Face model and add it, pinned to a commit. Refused with the reason when the templates cannot train it (for example a text-only model). Example: {\"repo\": \"Qwen/Qwen3.5-0.8B\"}.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "repo": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "maxLength": 200
+          },
+          "revision": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "repo"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects/-/custom-models",
+        "body": [
+          "repo",
+          "revision"
+        ]
+      }
+    },
+    {
+      "name": "list_model_exports",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "The exported weights of a training run (Hugging Face safetensors): id, step, files, total_bytes and status (pending, uploading, ready, failed).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The training run id (a UUID)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50,
+            "description": "Page size."
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "next_cursor from the previous page; omit for the first page."
+          }
+        },
+        "required": [
+          "project",
+          "run_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/model-exports",
+        "query": [
+          "run_id"
+        ],
+        "paginate": "client"
+      },
+      "gate": "managed_training"
+    },
+    {
+      "name": "get_model_download",
+      "layer": "console",
+      "scope": "training:write",
+      "description": "Download links for a ready model export: one presigned HTTPS link per file, valid for one hour, with its size and sha256. Give the links to the user or fetch them with curl and check each sha256; never paste them into shared places.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "export_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The model export id (a UUID)."
+          }
+        },
+        "required": [
+          "project",
+          "export_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects/{project}/model-exports/{export_id}/download"
+      },
+      "gate": "managed_training"
+    },
+    {
+      "name": "request_task_family",
+      "layer": "console",
+      "scope": "projects:write",
+      "description": "Ask Drums to generate a family of tasks (with reference solutions, near misses and checkers) for a project from the task factory. counts: {\"train\": 40, \"validation\": 10, \"heldout\": 20}. rules: {\"require_done\": true, \"terminal\": \"blocked\"}: require_done makes an attempt that never declares done a failure; terminal blocked forbids the shell, which closes the shortcut where a model edits files from a terminal instead of doing the task. Follow with get_task_family_request.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "family": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]{2,60}$"
+          },
+          "counts": {
+            "type": "object"
+          },
+          "rules": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "project",
+          "family",
+          "counts"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/projects/{project}/managed/task-families",
+        "body": [
+          "family",
+          "counts",
+          "rules"
+        ]
+      },
+      "gate": "managed_training"
+    },
+    {
+      "name": "list_task_family_requests",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "List a project's task family requests and their status.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50,
+            "description": "Page size."
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "next_cursor from the previous page; omit for the first page."
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/managed/task-families",
+        "paginate": "client"
+      },
+      "gate": "managed_training"
+    },
+    {
+      "name": "get_task_family_request",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "One task family request: status (queued, generating, posted, failed, cancelled), detail and the tasks it posted.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          },
+          "request_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The task family request id (a UUID)."
+          }
+        },
+        "required": [
+          "project",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/managed/task-families/{request_id}"
+      },
+      "gate": "managed_training"
+    },
+    {
+      "name": "rotate_api_key",
+      "layer": "console",
+      "scope": "keys:admin",
+      "destructive": true,
+      "description": "Replace an API key with a new one of the same scopes and expiry; the old one is revoked. The new key is in this reply once. Destructive (the old key stops working): needs confirm: true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "key_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The API key id (a UUID)."
+          },
+          "confirm": {
+            "type": "boolean",
+            "const": true,
+            "description": "Must be true. Tell the user what this stops or deletes, and get their go-ahead, before calling."
+          }
+        },
+        "required": [
+          "key_id",
+          "confirm"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/api-keys/{key_id}/rotate"
+      }
+    },
+    {
+      "name": "list_members",
+      "layer": "console",
+      "scope": "members:read",
+      "description": "The workspace's members: user id, display name, role and when they joined. Read-only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50,
+            "description": "Page size."
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "next_cursor from the previous page; omit for the first page."
+          }
+        },
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/members",
+        "paginate": "client"
+      }
+    },
+    {
+      "name": "list_secret_refs",
+      "layer": "console",
+      "scope": "secrets:read",
+      "description": "The workspace's secret refs (named model keys for endpoint calls): id, name, kind, allowed hosts, whether it is sealed. Never a value. Pass an id as secret_ref_id to create_eval_report.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50,
+            "description": "Page size."
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "next_cursor from the previous page; omit for the first page."
+          }
+        },
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/secret-refs",
+        "paginate": "client"
+      }
+    },
+    {
+      "name": "create_secret_ref",
+      "layer": "console",
+      "scope": "secrets:write",
+      "description": "Create a named secret ref with no value (an operator places the value on the workers, or an owner seals it in the console). Never pass a secret value here or in any tool argument; ask the user to enter it in the console.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$"
+          },
+          "allowed_hosts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 253
+            },
+            "minItems": 1,
+            "maxItems": 20,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "name",
+          "allowed_hosts"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/secret-refs",
+        "body": [
+          "name",
+          "allowed_hosts"
+        ]
+      }
+    },
+    {
+      "name": "delete_secret_ref",
+      "layer": "console",
+      "scope": "secrets:write",
+      "destructive": true,
+      "description": "Delete a secret ref. Destructive: needs confirm: true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "secret_ref_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "The secret ref id (a UUID)."
+          },
+          "confirm": {
+            "type": "boolean",
+            "const": true,
+            "description": "Must be true. Tell the user what this stops or deletes, and get their go-ahead, before calling."
+          }
+        },
+        "required": [
+          "secret_ref_id",
+          "confirm"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "DELETE",
+        "path": "/api/w/{workspace}/secret-refs/{secret_ref_id}"
+      }
+    },
+    {
+      "name": "get_usage",
+      "layer": "console",
+      "scope": "usage:read",
+      "description": "The workspace's metered usage by day and service for the last `days` days.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90,
+            "default": 30
+          }
+        },
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/usage",
+        "query": [
+          "days"
+        ]
+      }
+    },
+    {
+      "name": "get_billing_balance",
+      "layer": "console",
+      "scope": "billing:read",
+      "description": "The workspace's credit balance and whether spend is paused.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/billing/balance"
+      }
+    },
+    {
+      "name": "get_billing_usage",
+      "layer": "console",
+      "scope": "billing:read",
+      "description": "Charges against the credit balance, by service, for the last `days` days.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90,
+            "default": 30
+          }
+        },
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/billing/usage",
+        "query": [
+          "days"
+        ]
+      }
+    },
+    {
+      "name": "get_billing_preferences",
+      "layer": "console",
+      "scope": "billing:read",
+      "description": "Billing preferences: auto reload, its threshold and amount, the monthly limit and the spend alert. Read-only here.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/billing/preferences"
+      }
+    },
+    {
+      "name": "set_billing_caps",
+      "layer": "console",
+      "scope": "billing:write_caps",
+      "description": "Set the monthly spend limit and the spend alert, in cents (null removes one). This never buys credits or changes auto reload or the card. Example: {\"monthly_limit_cents\": 50000}.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "monthly_limit_cents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000
+          },
+          "spend_alert_cents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000
+          },
+          "clear": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "monthly_limit_cents",
+                "spend_alert_cents"
+              ]
+            },
+            "uniqueItems": true,
+            "description": "Fields to set to null (remove the limit)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "PATCH",
+        "path": "/api/w/{workspace}/billing/caps"
+      },
+      "handler": "billing_caps"
+    },
+    {
+      "name": "set_spend_cap",
+      "layer": "console",
+      "scope": "billing:write_caps",
+      "description": "Set the workspace's spend cap on desktops and runs (owners): max_spend_usd per spend_period (day or month); setting max_spend_usd to zero stops new spend. Other limits stay console-only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "max_spend_usd": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "spend_period": {
+            "type": "string",
+            "enum": [
+              "day",
+              "month"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "PATCH",
+        "path": "/api/w/{workspace}/limits",
+        "body": [
+          "max_spend_usd",
+          "spend_period"
+        ]
+      }
+    },
+    {
+      "name": "get_episode_settings",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "The workspace's episode recording retention and data sharing settings.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/settings/episodes"
+      }
+    },
+    {
+      "name": "get_training_readiness",
+      "layer": "console",
+      "scope": "projects:read",
+      "description": "Where a project stands on the road to a trained, measured model, as Tempo in the console says it: environment, verifier, train and held-out tasks, frozen task sets, baseline evaluation, training, comparison. Each step is done, next, waiting (something in flight), blocked or todo, with its numbers; `next` is the first step not done and `facts` what to tell the user about training. Call it first when you do not know what to do next, and again before saying a step is done.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The project's slug (from list_projects)."
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/projects/{project}/readiness"
+      }
+    },
+    {
+      "name": "cancel_run",
+      "layer": "console",
+      "scope": "runs:write",
+      "destructive": true,
+      "description": "Cancel a queued or running run (desktop runs and evaluations from create_run / create_evaluation). Destructive: needs confirm: true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "confirm": {
+            "type": "boolean",
+            "const": true,
+            "description": "Must be true. Tell the user what this stops or deletes, and get their go-ahead, before calling."
+          }
+        },
+        "required": [
+          "run_id",
+          "confirm"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/runs/{run_id}/cancel"
+      }
+    },
+    {
+      "name": "restart_computer",
+      "layer": "console",
+      "scope": "computers:write",
+      "destructive": true,
+      "description": "Restart a computer's desktop from its template; its state is lost. Destructive: needs confirm: true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "computer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "confirm": {
+            "type": "boolean",
+            "const": true,
+            "description": "Must be true. Tell the user what this stops or deletes, and get their go-ahead, before calling."
+          }
+        },
+        "required": [
+          "computer_id",
+          "confirm"
+        ],
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/w/{workspace}/computers/{computer_id}/restart"
+      }
+    },
+    {
+      "name": "get_limits",
+      "layer": "console",
+      "scope": "usage:read",
+      "description": "The workspace's limits: live computers, parallel runs, computer lifetime and the spend cap.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/w/{workspace}/limits"
+      }
+    },
+    {
+      "name": "load_task",
+      "layer": "desktop",
+      "scope": "computers:write",
+      "description": "Load a task into a running computer (runs its setup and starts a new episode): `task` (a whole task document), `task_set_id` + `task_id` (a task of a registered set), or `task_id` alone (an OSWorld task). After this, `verify` scores the desktop against this task's checker.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "computer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "task_id": {
+            "type": "string",
+            "description": "With task_set_id: a task id of that set. Alone: an OSWorld task id from list_tasks.",
+            "maxLength": 200
+          },
+          "task_set_id": {
+            "type": "string",
+            "description": "A registered task set from list_task_sets; with task_id, the task to load from it.",
+            "pattern": "^[0-9a-fA-F-]{36}$"
+          },
+          "task": {
+            "type": "object",
+            "description": "A whole task document (OSWorld format) instead of task_id.",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "computer_id"
+        ],
+        "additionalProperties": false
+      }
     },
     {
       "name": "gui",
@@ -351,10 +3173,21 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "computer_id": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "code": { "type": "string", "minLength": 1, "maxLength": 16384 }
+          "computer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          }
         },
-        "required": ["computer_id", "code"],
+        "required": [
+          "computer_id",
+          "code"
+        ],
         "additionalProperties": false
       }
     },
@@ -365,8 +3198,16 @@
       "description": "Take a screenshot of the desktop (PNG image).",
       "inputSchema": {
         "type": "object",
-        "properties": { "computer_id": { "type": "string", "minLength": 1, "maxLength": 64 } },
-        "required": ["computer_id"],
+        "properties": {
+          "computer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "computer_id"
+        ],
         "additionalProperties": false
       }
     },
@@ -378,11 +3219,27 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "computer_id": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "command": { "type": "string", "minLength": 1, "maxLength": 20000 },
-          "timeout_s": { "type": "number", "minimum": 1, "maximum": 120, "default": 60 }
+          "computer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "command": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          },
+          "timeout_s": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 120,
+            "default": 60
+          }
         },
-        "required": ["computer_id", "command"],
+        "required": [
+          "computer_id",
+          "command"
+        ],
         "additionalProperties": false
       }
     },
@@ -394,10 +3251,21 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "computer_id": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "path": { "type": "string", "minLength": 1, "maxLength": 4096 }
+          "computer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
         },
-        "required": ["computer_id", "path"],
+        "required": [
+          "computer_id",
+          "path"
+        ],
         "additionalProperties": false
       }
     },
@@ -409,11 +3277,26 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "computer_id": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "path": { "type": "string", "minLength": 1, "maxLength": 4096 },
-          "content": { "type": "string", "maxLength": 2000000 }
+          "computer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 2000000
+          }
         },
-        "required": ["computer_id", "path", "content"],
+        "required": [
+          "computer_id",
+          "path",
+          "content"
+        ],
         "additionalProperties": false
       }
     },
@@ -425,10 +3308,21 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "computer_id": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "path": { "type": "string", "minLength": 1, "maxLength": 4096 }
+          "computer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
         },
-        "required": ["computer_id", "path"],
+        "required": [
+          "computer_id",
+          "path"
+        ],
         "additionalProperties": false
       }
     },
@@ -440,12 +3334,31 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "computer_id": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "path": { "type": "string", "minLength": 1, "maxLength": 4096 },
-          "format": { "type": "string", "minLength": 1, "maxLength": 40 },
-          "outdir": { "type": "string", "maxLength": 4096 }
+          "computer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "format": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "outdir": {
+            "type": "string",
+            "maxLength": 4096
+          }
         },
-        "required": ["computer_id", "path", "format"],
+        "required": [
+          "computer_id",
+          "path",
+          "format"
+        ],
         "additionalProperties": false
       }
     },
@@ -457,10 +3370,21 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "computer_id": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "path": { "type": "string", "minLength": 1, "maxLength": 4096 }
+          "computer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
         },
-        "required": ["computer_id", "path"],
+        "required": [
+          "computer_id",
+          "path"
+        ],
         "additionalProperties": false
       }
     },
@@ -471,8 +3395,16 @@
       "description": "List the open Chrome tabs (url, title). Needs Chrome started with --remote-debugging-port=1337.",
       "inputSchema": {
         "type": "object",
-        "properties": { "computer_id": { "type": "string", "minLength": 1, "maxLength": 64 } },
-        "required": ["computer_id"],
+        "properties": {
+          "computer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "computer_id"
+        ],
         "additionalProperties": false
       }
     },
@@ -484,10 +3416,21 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "computer_id": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "url": { "type": "string", "minLength": 1, "maxLength": 4096 }
+          "computer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
         },
-        "required": ["computer_id", "url"],
+        "required": [
+          "computer_id",
+          "url"
+        ],
         "additionalProperties": false
       }
     },
@@ -498,8 +3441,16 @@
       "description": "Score the desktop's current state with the loaded task's checker: score (0..1), valid (every gate of the episode passed), trusted, audit flags. On a computer with no task loaded it says so: load one with load_task first.",
       "inputSchema": {
         "type": "object",
-        "properties": { "computer_id": { "type": "string", "minLength": 1, "maxLength": 64 } },
-        "required": ["computer_id"],
+        "properties": {
+          "computer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "computer_id"
+        ],
         "additionalProperties": false
       }
     },
@@ -511,10 +3462,21 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "computer_id": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "n": { "type": "integer", "minimum": 1, "maximum": 64, "default": 1 }
+          "computer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64,
+            "default": 1
+          }
         },
-        "required": ["computer_id"],
+        "required": [
+          "computer_id"
+        ],
         "additionalProperties": false
       }
     },
@@ -525,10 +3487,108 @@
       "description": "Reset a desktop to its clean template state and start a new episode (the loaded task's setup runs again).",
       "inputSchema": {
         "type": "object",
-        "properties": { "computer_id": { "type": "string", "minLength": 1, "maxLength": 64 } },
-        "required": ["computer_id"],
+        "properties": {
+          "computer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "computer_id"
+        ],
         "additionalProperties": false
       }
+    }
+  ],
+  "resources": [
+    {
+      "uri": "drums://docs/agent-flow",
+      "name": "agent-flow",
+      "title": "Drums for agents: the whole flow",
+      "mimeType": "text/markdown",
+      "description": "Task set to eval to training to deployment to key to download, tool by tool.",
+      "text": "# Drums for agents: the whole flow\n\nA key (Authorization: Bearer drums_sk_...) acts as its owner within its scopes. Call `whoami` first.\n\n1. Project: `list_projects` or `create_project` (the job the model should learn and where it goes).\n2. Tasks: `create_environment`, `create_verifier`, then `create_project_task` per task with a reference solution in\n   body.expected.gold_actions. Each task starts as draft; the worker checks it (reference passes, doing nothing fails,\n   the passing end state scores the same five more times) and it becomes ready. Read drums://docs/task-format.\n3. Freeze: `freeze_task_set_version` once per split (train, validation, held_out). Only frozen versions are evaluated or\n   trained on.\n4. Baseline: `create_eval_report` on the held-out version with the base model, then `watch_eval_report` until done.\n5. Train: `start_training_run` with compute_target drums_managed (Drums GPUs) or own_modal / own_gpu_box (your compute),\n   then `watch_training_run`. Watch `list_training_episodes` for shortcuts.\n6. Deploy: a Drums GPUs run deploys its best checkpoint itself (deployment_id in get_training_run); otherwise\n   `create_deployment`, then `watch_deployment` until live.\n7. Key: `create_endpoint_key` (shown once; give it to the user) for calling the endpoint.\n8. Download: `list_model_exports`, then `get_model_download` for one-hour links with sha256s.\n9. Measure: `compare_reports` on the base and trained held-out reports. Claim a gain only when the intervals do not\n   overlap. Read drums://docs/training-lessons.\n\nAt any point `get_training_readiness` says where the project stands and the next step.\n\nLong operations return an id at once; the watch_ tools wait up to 50 s and say done: true at the end. Destructive tools\n(cancel, stop, revoke, delete, retire, rotate, restart) need confirm: true: tell the user first.\nErrors say what to fix: a 403 names the scope the key lacks; \"pending the managed training release\" means Drums GPUs are\nnot switched on for this workspace yet.\n"
+    },
+    {
+      "uri": "drums://docs/task-format",
+      "name": "task-format",
+      "title": "Task format and checker validation",
+      "mimeType": "text/markdown",
+      "description": "The task document, the verifier check and how to test a checker against near misses.",
+      "text": "# Task format\n\nA task is one instruction, the desktop it starts from and a checker that scores the end state.\n\ncreate_project_task arguments:\n- key: stable id, 1 to 200 of letters, digits and . _ : - (for example files-rename-0001)\n- title: short, human\n- split: train | validation | held_out (held-out content is sealed on save; nobody reads it back)\n- environment_id, verifier_id: from create_environment / create_verifier\n- family, seed: optional, for generated families\n- body: {\"instruction\": \"...\", \"setup\": {...}, \"expected\": {\"gold_actions\": [...]}}\n\nFor an OSWorld desktop task, body.setup is {\"osworld_task\": {\"id\", \"instruction\", \"config\": [...], \"evaluator\": {...}}}\nand the instruction repeats osworld_task.instruction. Rules for the trainer and the eval worker go in\nsetup.osworld_task.drums_rules: {\"require_done\": true, \"terminal\": \"allowed\" | \"blocked\"}.\n\nThe check every draft task goes through before it is ready:\n1. gold: the reference solution (expected.gold_actions) on a fresh desktop must score 1.\n2. no-op: a desktop where nothing was done must score 0.\n3. repeat: the gold end state scored five more times must agree.\n\nNear misses prove the checker is strict. For each task write one or two near misses (an almost-right solution: the wrong\nfolder, a typo in the value, one of three files) as separate draft tasks whose gold_actions are the near miss. Each must\nstay draft with gold_passed false. A near miss that becomes ready means the checker accepts a wrong answer: tighten it.\n\nThe CLI reads a task file: {\"environment\": {...}, \"verifier\": {...}, \"tasks\": [{\"key\", \"title\", \"split\", \"osworld_task\" |\n\"body\", \"expected\"}]}. Check it with `drums tasks validate FILE` and upload with `drums tasks upload FILE --project P`.\n"
+    },
+    {
+      "uri": "drums://docs/training-lessons",
+      "name": "training-lessons",
+      "title": "Training lessons",
+      "mimeType": "text/markdown",
+      "description": "Require a done action, watch for terminal shortcuts, claim only what the held-out intervals support.",
+      "text": "# Training lessons (runs 1 to 3)\n\n1. Require a done action. A task whose rules have require_done true fails an attempt that never declares it is done. Without\n   it a model learns to stop early and be scored on whatever state it left.\n2. Watch for terminal shortcuts. A model with a shell can edit the files the checker reads instead of doing the task\n   through the app. Read list_training_episodes during training; if rewards jump while episodes show shell commands\n   writing the target file, set terminal blocked on those tasks and train again.\n3. Never claim a gain the held-out intervals do not support. Compare base and trained on the same frozen held-out version\n   (compare_reports). If interval_overlaps_first is true, say \"no measurable gain\" and give both rates with their\n   intervals. Gains on train or validation tasks are not results.\n4. A task set the base model already solves teaches nothing: check the baseline first; aim for tasks it fails often but\n   not always.\n"
+    },
+    {
+      "uri": "drums://docs/scopes",
+      "name": "scopes",
+      "title": "API key scopes by tool",
+      "mimeType": "text/markdown",
+      "description": "The scope each tool needs, and which tools are destructive.",
+      "text": "# API key scopes by tool\n\n| Tool | Scope |\n|---|---|\n| list_templates | computers:read |\n| list_computers | computers:read |\n| create_computer | computers:write |\n| get_computer | computers:read |\n| destroy_computer | computers:write (destructive: confirm) |\n| list_snapshots | computers:read |\n| create_snapshot | computers:write |\n| delete_snapshot | computers:write (destructive: confirm) |\n| list_tasks | computers:read |\n| get_task | computers:read |\n| list_task_sets | computers:read |\n| get_task_set | computers:read |\n| list_runs | runs:read |\n| create_run | runs:write |\n| get_run | runs:read |\n| list_evaluations | runs:read |\n| create_evaluation | runs:write |\n| get_evaluation | runs:read |\n| list_api_keys | keys:admin |\n| create_api_key | keys:admin |\n| revoke_api_key | keys:admin (destructive: confirm) |\n| read_audit_log | audit:read |\n| list_projects | projects:read |\n| get_project | projects:read |\n| list_task_set_versions | projects:read |\n| list_eval_reports | projects:read |\n| get_eval_report | projects:read |\n| compare_reports | projects:read |\n| list_training_runs | projects:read |\n| list_app_accounts | projects:read |\n| request_app_credentials | projects:write |\n| get_app_credentials_request | projects:read |\n| request_managed_account | projects:write |\n| whoami | any key |\n| create_project | projects:write |\n| update_project | projects:write |\n| archive_project | projects:write |\n| unarchive_project | projects:write |\n| delete_project | projects:write (destructive: confirm) |\n| list_environments | projects:read |\n| create_environment | projects:write |\n| retire_environment | projects:write (destructive: confirm) |\n| list_verifiers | projects:read |\n| create_verifier | projects:write |\n| list_project_tasks | projects:read |\n| get_project_task | projects:read |\n| create_project_task | projects:write |\n| recheck_task | projects:write |\n| get_task_set_version | projects:read |\n| freeze_task_set_version | projects:write |\n| export_task_set_version | projects:read |\n| create_eval_report | evals:write |\n| watch_eval_report | projects:read |\n| cancel_eval_report | evals:write (destructive: confirm) |\n| get_eval_attempt | projects:read |\n| start_training_run | training:write |\n| get_training_run | projects:read |\n| watch_training_run | projects:read |\n| cancel_training_run | training:write (destructive: confirm) |\n| list_training_episodes | projects:read |\n| get_training_episode | projects:read |\n| get_training_episode_frame | projects:read |\n| set_training_recording | training:write |\n| list_deployments | projects:read |\n| get_deployment | projects:read |\n| create_deployment | training:write |\n| watch_deployment | projects:read |\n| stop_deployment | training:write (destructive: confirm) |\n| try_deployment | evals:write |\n| list_endpoint_keys | projects:read |\n| create_endpoint_key | training:write |\n| revoke_endpoint_key | training:write (destructive: confirm) |\n| list_base_models | projects:read |\n| list_custom_models | projects:read |\n| add_custom_model | projects:write |\n| list_model_exports | projects:read |\n| get_model_download | training:write |\n| request_task_family | projects:write |\n| list_task_family_requests | projects:read |\n| get_task_family_request | projects:read |\n| rotate_api_key | keys:admin (destructive: confirm) |\n| list_members | members:read |\n| list_secret_refs | secrets:read |\n| create_secret_ref | secrets:write |\n| delete_secret_ref | secrets:write (destructive: confirm) |\n| get_usage | usage:read |\n| get_billing_balance | billing:read |\n| get_billing_usage | billing:read |\n| get_billing_preferences | billing:read |\n| set_billing_caps | billing:write_caps |\n| set_spend_cap | billing:write_caps |\n| get_episode_settings | projects:read |\n| get_training_readiness | projects:read |\n| cancel_run | runs:write (destructive: confirm) |\n| restart_computer | computers:write (destructive: confirm) |\n| get_limits | usage:read |\n| load_task | computers:write |\n| gui | computers:write |\n| screenshot | computers:read |\n| shell | computers:write |\n| read_file | computers:write |\n| write_file | computers:write |\n| list_dir | computers:write |\n| office_convert | computers:write |\n| spreadsheet_read | computers:write |\n| browser_tabs | computers:write |\n| browser_open | computers:write |\n| verify | computers:write |\n| fork | computers:write |\n| reset | computers:write |\n"
+    }
+  ],
+  "prompts": [
+    {
+      "name": "eval_a_model",
+      "title": "Evaluate a model on a project",
+      "description": "Run a held-out evaluation of one model and report the rate with its interval.",
+      "arguments": [
+        {
+          "name": "project",
+          "description": "Project slug",
+          "required": true
+        },
+        {
+          "name": "model",
+          "description": "Base model id or name, or an external endpoint",
+          "required": false
+        }
+      ],
+      "template": "Evaluate {model} on the Drums project {project}. Call whoami, then get_training_readiness for {project}. Pick the newest frozen held_out version (list_task_set_versions); if there is none, stop and say which step is missing. Find the model with list_base_models. Tell me the version, the seeds and a max_usd before you call create_eval_report, then watch_eval_report until done. Report the success rate with its interval, the cost and the failure labels; do not round an interval away."
+    },
+    {
+      "name": "train_and_deploy",
+      "title": "Train and deploy a model",
+      "description": "Take a project from frozen task sets to a deployed, measured model, with the lessons of earlier runs.",
+      "arguments": [
+        {
+          "name": "project",
+          "description": "Project slug",
+          "required": true
+        },
+        {
+          "name": "goal",
+          "description": "What the model should get better at",
+          "required": false
+        }
+      ],
+      "template": "Train and deploy a model for the Drums project {project} (goal: {goal}). Read drums://docs/agent-flow and drums://docs/training-lessons first. Use get_training_readiness to find the next step and do the steps in order; ask me before anything that costs money (evaluations, training, deployments) and before any destructive tool. Prefer compute_target drums_managed; if it says it is pending the managed training release, tell me and offer own_modal. While training, check list_training_episodes for terminal shortcuts. At the end give me the endpoint, an endpoint key (create_endpoint_key) and the download links, and the base vs trained held-out comparison: claim a gain only if the intervals do not overlap."
+    },
+    {
+      "name": "write_a_task",
+      "title": "Write a task with a checker",
+      "description": "Write a task, its reference solution and near misses, and check that the checker separates them.",
+      "arguments": [
+        {
+          "name": "project",
+          "description": "Project slug",
+          "required": true
+        },
+        {
+          "name": "task",
+          "description": "What the task should ask for",
+          "required": true
+        }
+      ],
+      "template": "Write a Drums task for the project {project}: {task}. Read drums://docs/task-format. Make the task with a reference solution (create_project_task, split train unless I say otherwise), plus two near misses as separate draft tasks. Then poll get_project_task until each check has run: the task must be ready, each near miss must stay draft with gold_passed false. If a near miss passes, tighten the checker and try again. Tell me the result of each check."
     }
   ]
 }

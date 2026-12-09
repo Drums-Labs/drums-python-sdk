@@ -31,7 +31,7 @@ import urllib.parse
 
 from .console import (DEFAULT_BASE_URL, DEFAULT_KEY_DAYS, DEFAULT_SCOPES, ConsoleClient, ConsoleError, CredentialStore,
                       allow_insecure_from_env, expired, key_prefix, normalize_base_url, task_body_sha256, JS_WHITESPACE)
-from .errors import InsecureTransport
+from .errors import DrumsError, InsecureTransport
 
 #: Replaced by tests so the device poll does not wait in real time.
 SLEEP = time.sleep
@@ -794,7 +794,7 @@ def add_commands(sub) -> None:
     p.add_argument("--status")
     p.add_argument("--limit", type=int)
     p.set_defaults(func=cmd_tasks_list)
-    p = s.add_parser("add", parents=[conn, proj, write], help="create what a task file has and the project lacks (safe to run again)")
+    p = s.add_parser("add", aliases=["upload"], parents=[conn, proj, write], help="create what a task file has and the project lacks (safe to run again)")
     p.add_argument("file", help="tasks.json: {environment, verifier, tasks:[{key, title, split, family?, seed?, osworld_task|body, expected?}]}")
     p.add_argument("--task", action="append", metavar="KEY", help="only this task key (repeatable)")
     p.add_argument("--split", choices=SPLITS)
@@ -855,11 +855,22 @@ def add_commands(sub) -> None:
     p.add_argument("--revision", help="branch, tag or commit (default main; stored pinned to its commit)")
     p.set_defaults(func=cmd_models_add)
 
+    groups = {}
+    for name, gp in sub.choices.items():
+        for act in gp._actions:
+            if isinstance(act, argparse._SubParsersAction):
+                groups[name] = act
+    from ._verbs import add_verbs  # noqa: PLC0415
+    add_verbs(sub, groups, (conn, proj, write))
 
-COMMANDS = ("login", "logout", "whoami", "projects", "tasks", "task-sets", "evals", "train", "models")
+
+COMMANDS = ("login", "logout", "whoami", "projects", "tasks", "task-sets", "evals", "train", "models", "environments", "verifiers",
+            "deploy", "keys", "model", "task-families", "members", "secrets", "usage", "limits", "billing", "audit", "desktops",
+            "commands", "settings", "runs", "tool")
 
 
 def run(a, out=None, err=None, env=None) -> int:
+    from ._verbs import VerbError  # noqa: PLC0415
     out, err = out or sys.stdout, err or sys.stderr
     if a.func is None:
         a.group.print_help(out)
@@ -880,6 +891,11 @@ def run(a, out=None, err=None, env=None) -> int:
             out.write(json.dumps({"error": {"status": e.status, "code": e.code, "message": e.message, "request_id": e.request_id,
                                             "details": e.details, "hint": h}}, indent=2, sort_keys=True) + "\n")
         return 1
+    except VerbError as e:
+        err.write(f"drums: {e}\n")
+        if ctx.json:
+            out.write(json.dumps({"error": {"status": 1, "code": "refused", "message": str(e)}}, sort_keys=True) + "\n")
+        return 1
     except (UsageError, InsecureTransport) as e:
         msg = e.message if isinstance(e, InsecureTransport) else str(e)
         if isinstance(e, InsecureTransport):
@@ -891,6 +907,9 @@ def run(a, out=None, err=None, env=None) -> int:
     except ValueError as e:
         err.write(f"drums: {e}\n")
         return 2
+    except DrumsError as e:
+        err.write(f"drums: {e}\n")
+        return 1
     except KeyboardInterrupt:
         err.write("drums: interrupted\n")
         return 130

@@ -214,7 +214,7 @@ class GatewayTests(unittest.TestCase):
         with open(TOOLS_JSON) as f:
             want = json.load(f)["tools"]
         got = self.rpc(self.srv, "tools/list")["result"]["tools"]
-        self.assertEqual(len(got), 40)
+        self.assertEqual(len(got), 110)
         self.assertEqual([t["name"] for t in got], [t["name"] for t in want])
         for g, w in zip(got, want):
             self.assertEqual(g["description"], w["description"])
@@ -238,7 +238,7 @@ class GatewayTests(unittest.TestCase):
         # initialize and tools/list are answered from mcp_tools.json: no request reaches the gateway
         srv = mcp.Server(drums.Client("https://beta.drums.run/gw", TOKEN))
         self.assertEqual(self.rpc(srv, "initialize")["result"]["serverInfo"]["name"], "drums")
-        self.assertEqual(len(self.rpc(srv, "tools/list")["result"]["tools"]), 40)
+        self.assertEqual(len(self.rpc(srv, "tools/list")["result"]["tools"]), 110)
         self.assertEqual(FakeGateway.calls, [])
         # the Server never gets a client that would send the token over plain http off loopback
         with self.assertRaises(drums.InsecureTransport) as cm:
@@ -251,11 +251,11 @@ class GatewayTests(unittest.TestCase):
     def test_initialize_ping_unknown_method_notifications_and_parse_errors(self):
         r = self.rpc(self.srv, "initialize", {"protocolVersion": "2024-11-05", "capabilities": {}})["result"]
         self.assertEqual(r["protocolVersion"], "2024-11-05")
-        self.assertEqual(r["capabilities"], {"tools": {}})
+        self.assertEqual(r["capabilities"], {"tools": {}, "resources": {}, "prompts": {}})
         self.assertEqual(r["serverInfo"], {"name": "drums", "version": drums.__version__})
         self.assertEqual(self.rpc(self.srv, "initialize")["result"]["protocolVersion"], mcp.PROTOCOL)
         self.assertEqual(self.rpc(self.srv, "ping")["result"], {})
-        self.assertEqual(self.rpc(self.srv, "resources/list")["error"]["code"], -32601)
+        self.assertEqual(self.rpc(self.srv, "sampling/createMessage")["error"]["code"], -32601)
         self.assertIsNone(self.srv.handle({"jsonrpc": "2.0", "method": "notifications/initialized"}))
         self.assertIsNone(self.srv.handle({"jsonrpc": "2.0", "id": 9, "result": {}}))      # a client's response: ignored
         out = io.StringIO()

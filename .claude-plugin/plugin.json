@@ -1,6 +1,27 @@
 {
   "name": "drums",
-  "description": "Isolated desktops for computer-use agents: start a computer from a template, act with GUI, shell and files, verify against a task checker, fork and reset, and read run results, all through the Drums MCP server.",
-  "version": "0.4.0",
-  "author": { "name": "Drums Labs" }
+  "displayName": "Drums",
+  "description": "Train and evaluate computer-use agents on Drums: projects, task sets with checkers, held-out evaluations, managed training, deployments, endpoint keys and model downloads, plus isolated desktops (GUI, shell, files, verify, fork, reset), all through the Drums MCP server.",
+  "version": "0.6.0",
+  "author": {
+    "name": "Drums Labs",
+    "url": "https://drums.run"
+  },
+  "homepage": "https://console.drums.run/docs/guides/mcp",
+  "repository": "https://github.com/Drums-Labs/drums-python-sdk",
+  "license": "Apache-2.0",
+  "keywords": [
+    "computer-use",
+    "agents",
+    "evaluation",
+    "training",
+    "mcp"
+  ],
+  "network": {
+    "hosts": [
+      "console.drums.run",
+      "beta.drums.run",
+      "*.drums.run"
+    ]
+  }
 }

@@ -27,6 +27,7 @@ import re
 import sys
 import time
 import urllib.error
+import uuid
 import urllib.parse
 import urllib.request
 
@@ -60,6 +61,8 @@ class ConsoleError(Exception):
     def hint(self) -> str | None:
         """One line saying what to do about it, or None."""
         scope = self.details.get("scope") if isinstance(self.details, dict) else None
+        if self.status == 0 and "CERTIFICATE_VERIFY_FAILED" in (self.message or ""):
+            return CERT_HINT
         if self.status == 0:
             return "check --base-url (or DRUMS_BASE_URL) and your network"
         if self.status == 401:
@@ -140,13 +143,45 @@ def urllib_transport(method: str, url: str, headers: dict, data: bytes | None, t
     """-> (status, headers, body bytes). Raises OSError/URLError when there is no reply."""
     req = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
-        with urllib.request.build_opener(_NoRedirect).open(req, timeout=timeout) as r:
+        return _open(req, timeout, None)
+    except urllib.error.URLError as e:
+        if not _cert_failure(e):
+            raise
+        ctx = _certifi_context()
+        if ctx is None:
+            raise urllib.error.URLError(f"{getattr(e, 'reason', e)}; {CERT_HINT}") from None
+        return _open(urllib.request.Request(url, data=data, method=method, headers=headers), timeout, ctx)
+
+
+def _open(req, timeout, ctx):
+    handlers = [_NoRedirect()] + ([urllib.request.HTTPSHandler(context=ctx)] if ctx is not None else [])
+    try:
+        with urllib.request.build_opener(*handlers).open(req, timeout=timeout) as r:
             return r.status, dict(r.headers.items()), r.read()
     except urllib.error.HTTPError as e:
         try:
             return e.code, dict((e.headers or {}).items()), e.read()
         finally:
             e.close()
+
+
+CERT_HINT = ("python.org's macOS Python has no root certificates until you run \"Install Certificates.command\" "
+             "(in /Applications/Python 3.x/), or `pip install certifi` (used automatically), or set SSL_CERT_FILE")
+
+
+def _cert_failure(e: BaseException) -> bool:
+    import ssl  # noqa: PLC0415
+    reason = getattr(e, "reason", e)
+    return isinstance(reason, ssl.SSLCertVerificationError) or "CERTIFICATE_VERIFY_FAILED" in str(reason)
+
+
+def _certifi_context():
+    try:
+        import certifi  # noqa: PLC0415
+        import ssl  # noqa: PLC0415
+    except ImportError:
+        return None
+    return ssl.create_default_context(cafile=certifi.where())
 
 
 def _retry_after(headers: dict) -> float | None:
@@ -188,6 +223,8 @@ class ConsoleClient:
         if body is not None or method in ("POST", "PUT", "PATCH", "DELETE"):
             data = json.dumps({} if body is None else body, ensure_ascii=False).encode("utf-8")
             headers["Content-Type"] = "application/json"
+            # one key per call, kept across retries: a write the console replays (run cancel needs it) happens once
+            headers["Idempotency-Key"] = str(uuid.uuid4())
         url = self.base_url + path
         waited, attempt = 0.0, 0
         while True:
