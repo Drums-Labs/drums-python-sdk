@@ -169,6 +169,21 @@ class VerbTests(unittest.TestCase):
         self.assertEqual(b["compute_target"], "drums_managed")
         self.assertEqual(b["managed"], {"validation_version_id": V, "heldout_version_id": V, "gpu_cap_usd": 120.0})
         self.assertEqual(b["config"]["budget"], {"unit": "steps", "amount": 8})
+        # the compute block goes, without desktops: the server sizes the run to what the workspace can run at once
+        self.assertEqual(b["compute"], {"hours": 8, "usd": 500})
+        # no --gpu-cap-usd, no --desktops: both are the server's defaults (one source for each number)
+        code, out, err = self.run_cli(*[x for x in args if x not in ("--gpu-cap-usd", "120")])
+        self.assertEqual(code, 0, err)
+        b = self.last()["body"]
+        self.assertEqual(b["managed"], {"validation_version_id": V, "heldout_version_id": V})
+        self.assertNotIn("desktops", b["compute"])
+        code, out, err = self.run_cli(*args, "--desktops", "6")
+        self.assertEqual(self.last()["body"]["compute"]["desktops"], 6)
+        # own compute: the recipe's 128 desktops, as before
+        code, out, err = self.run_cli("train", "create", "--version", U, "--base-model", "qwen3.5-27b")
+        self.assertEqual(code, 0, err)
+        posts = [x for x in Fake.log if x["method"] == "POST" and x["path"].endswith("/training-runs")]
+        self.assertEqual(posts[-1]["body"]["compute"], {"desktops": 128, "hours": 8, "usd": 500})
         code, out, err = self.run_cli("train", "create", "--managed", "--version", U, "--base-model", "m")
         self.assertEqual(code, 2)
         self.assertIn("--validation-version", err)

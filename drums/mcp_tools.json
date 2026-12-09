@@ -1,6 +1,6 @@
 {
-  "$comment": "Canonical Drums MCP tool list, catalogue 0.5.1. Both servers (gateway /gw/mcp in TypeScript, `drums mcp` stdio in Python) load this file verbatim and must list exactly these tools with exactly these inputSchemas; the copies in Drums-Labs/drums (services/gateway/src/mcp/tools.json) and Drums-Labs/drums-python-sdk (drums/mcp_tools.json) are byte-identical. `scope` is the API-key scope the tool needs (null: any key); `destructive` tools require `confirm: true`; `layer` is workspace (gateway /v1), console (the console API, described by `http`: path parameters in braces come from the arguments, {workspace} from the key, `query` and `body` name the arguments sent, `paginate` is server (limit and cursor go to the route) or client (the server pages the route's items with limit and an offset cursor)) or desktop. `gate` names a feature a workspace may not have yet; `handler` names a tool with its own code in both servers. Desktop tools take `computer_id` (the Python server fills it from --env when bound).",
-  "version": "0.5.1",
+  "$comment": "Canonical Drums MCP tool list, catalogue 0.5.2. Both servers (gateway /gw/mcp in TypeScript, `drums mcp` stdio in Python) load this file verbatim and must list exactly these tools with exactly these inputSchemas; the copies in Drums-Labs/drums (services/gateway/src/mcp/tools.json) and Drums-Labs/drums-python-sdk (drums/mcp_tools.json) are byte-identical. `scope` is the API-key scope the tool needs (null: any key); `destructive` tools require `confirm: true`; `layer` is workspace (gateway /v1), console (the console API, described by `http`: path parameters in braces come from the arguments, {workspace} from the key, `query` and `body` name the arguments sent, `paginate` is server (limit and cursor go to the route) or client (the server pages the route's items with limit and an offset cursor)) or desktop. `gate` names a feature a workspace may not have yet; `handler` names a tool with its own code in both servers. Desktop tools take `computer_id` (the Python server fills it from --env when bound).",
+  "version": "0.5.2",
   "tools": [
     {
       "name": "list_templates",
@@ -1833,14 +1833,14 @@
           },
           "compute": {
             "type": "object",
-            "description": "{desktops, hours, usd, gpu_usd} for your compute."
+            "description": "{desktops, hours, usd, gpu_usd}. Leave it out, or leave desktops out, and the server sizes the run: on Drums GPUs as many desktops as the workspace can run at once, on your compute 128."
           },
           "record_episodes": {
             "type": "boolean"
           },
           "managed": {
             "type": "object",
-            "description": "drums_managed only: {validation_version_id, heldout_version_id, gpu_cap_usd (default 150)}."
+            "description": "drums_managed only: {validation_version_id, heldout_version_id, gpu_cap_usd}. Leave gpu_cap_usd out for the server's default (300 USD, also the most)."
           }
         },
         "required": [
