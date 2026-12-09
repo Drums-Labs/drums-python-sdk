@@ -424,7 +424,8 @@ class _Credentials:
 def connect(url: str | None = None, token: str | None = None, *, timeout: float = 900.0, retry_s: float = 60.0, check: bool = True,
             close_on_exit: bool = True, handle_signals: bool = True, allow_insecure_http: bool | None = None,
             retry: "RetryPolicy | None" = None) -> "Client":
-    """A client for one drumsd. `url`/`token` default to $DRUMS_URL / $DRUMS_TOKEN. With check=True the token is tried
+    """A client for one drumsd. `url` defaults to $DRUMS_URL; `token` to $DRUMS_TOKEN, then $DRUMS_API_KEY, then the key
+    `drums login` stored. With check=True the token is tried
     at once (AuthError / DaemonUnavailable here rather than on the first create).
     A token is only sent over https, or over plain http to localhost / 127.0.0.0/8 / ::1; any other http URL raises
     InsecureTransport before a request unless allow_insecure_http=True (or $DRUMS_ALLOW_INSECURE_HTTP=1).
@@ -433,11 +434,27 @@ def connect(url: str | None = None, token: str | None = None, *, timeout: float 
     through that cleanup too, when their handler is still the default one (never replaces a handler you installed;
     main thread only). A `kill -9` cannot be caught: the server-side leases reap those envs.
     retry: how 429 replies are retried on every call (RetryPolicy; default RetryPolicy.from_env())."""
-    c = Client(url or DEFAULT_URL, token if token is not None else os.environ.get("DRUMS_TOKEN"), timeout=timeout, retry_s=retry_s,
+    c = Client(url or DEFAULT_URL, token if token is not None else default_token(), timeout=timeout, retry_s=retry_s,
                close_on_exit=close_on_exit, handle_signals=handle_signals, allow_insecure_http=allow_insecure_http, retry=retry)
     if check:
         c.health()
     return c
+
+
+def default_token() -> str | None:
+    """$DRUMS_TOKEN, else $DRUMS_API_KEY, else the key `drums login` stored (the current profile), else None."""
+    for name in ("DRUMS_TOKEN", "DRUMS_API_KEY"):
+        v = (os.environ.get(name) or "").strip()
+        if v:
+            return v
+    try:
+        from .console import CredentialStore, expired  # noqa: PLC0415
+        p = CredentialStore().profile()
+    except Exception:  # noqa: BLE001 - an unreadable credentials file is the same as none
+        return None
+    if p and p.get("key") and not expired(p.get("expires_at")):
+        return p["key"]
+    return None
 
 
 def _exit_on_signal(signum, frame):  # noqa: ARG001

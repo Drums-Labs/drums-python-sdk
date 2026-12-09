@@ -33,11 +33,12 @@ import urllib.parse
 from . import Client, Env, RetryPolicy, __version__, connect
 from .errors import BadRequest, DrumsError, InsecureTransport, NotFound
 from .hybrid import HybridTools
+from ._console_tools import PROJECT_READ_TOOLS, ConsoleToolError, ConsoleTools
 
 PROTOCOL = "2025-06-18"
 TOOLS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mcp_tools.json")
 NOT_AVAILABLE = "not available on this server (needs the Drums gateway)"
-READ_ONLY = {"screenshot", "browser_tabs", "verify"}
+READ_ONLY = {"screenshot", "browser_tabs", "verify", "compare_reports"}
 _TOOLS = None
 
 
@@ -61,9 +62,50 @@ def tool_by_name() -> dict:
 
 def annotations(tool: dict) -> dict:
     name = tool["name"]
-    listing = name.startswith(("list_", "get_", "read_"))
+    listing = name.startswith(("list_", "get_", "read_", "watch_", "export_")) or name == "whoami"
     return {"readOnlyHint": listing or name in READ_ONLY, "destructiveHint": bool(tool.get("destructive")),
             "idempotentHint": listing, "openWorldHint": False}
+
+
+def catalogue() -> dict:
+    """The whole catalogue file: tools, resources and prompts."""
+    with open(TOOLS_PATH, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def resource_list() -> list:
+    return [{k: r[k] for k in ("uri", "name", "title", "description", "mimeType")} for r in catalogue().get("resources", [])]
+
+
+def read_resource(uri: str) -> dict | None:
+    r = next((r for r in catalogue().get("resources", []) if r["uri"] == uri), None)
+    return None if r is None else {"contents": [{"uri": r["uri"], "mimeType": r["mimeType"], "text": r["text"]}]}
+
+
+def prompt_list() -> list:
+    return [{k: p[k] for k in ("name", "title", "description", "arguments")} for p in catalogue().get("prompts", [])]
+
+
+def get_prompt(name: str, args: dict) -> dict:
+    """A prompt with its arguments filled in; a missing required argument is a ValueError naming it."""
+    p = next((p for p in catalogue().get("prompts", []) if p["name"] == name), None)
+    if p is None:
+        raise KeyError(name)
+    vals = {}
+    for a in p["arguments"]:
+        v = args.get(a["name"])
+        if (v is None or v == "") and a.get("required"):
+            raise ValueError(f"prompt {name} needs the argument {a['name']}")
+        vals[a["name"]] = str(v) if v not in (None, "") else "(not given: ask me)"
+    return {"description": p["description"], "messages": [{"role": "user", "content": {"type": "text", "text": p["template"].format(**vals)}}]}
+
+
+def image_mime(data: bytes) -> str:
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    return "image/png"
 
 
 def tool_list() -> list:
@@ -206,8 +248,10 @@ class Server:
     caller leaves it out. `env_factory(computer_id)` returns the object desktop tools act on (default: an Env over the
     client; tests pass a stand-in)."""
 
-    def __init__(self, client: Client | None = None, default_computer_id: str | None = None, env_factory=None, version: str = __version__):
+    def __init__(self, client: Client | None = None, default_computer_id: str | None = None, env_factory=None, version: str = __version__,
+                 console: ConsoleTools | None = None):
         self.client = client
+        self.console = console if console is not None else ConsoleTools()
         self.default_computer_id = default_computer_id
         self.env_factory = env_factory
         self.version = version
@@ -432,18 +476,24 @@ class Server:
         if problem:
             raise ToolError(problem)
         try:
-            if tool["layer"] == "desktop" and name not in ("verify", "fork", "reset", "load_task"):
+            if tool["layer"] == "console":
+                out = self.console.call(tool, args)
+            elif name in PROJECT_READ_TOOLS:
+                out = getattr(self.console, name)(args)
+            elif tool["layer"] == "desktop" and name not in ("verify", "fork", "reset", "load_task"):
                 out = self._hybrid(name, args)
             else:
                 out = getattr(self, name)(args)
         except ToolError:
             raise
+        except ConsoleToolError as e:
+            raise ToolError(str(e)[:1000]) from None
         except DrumsError as e:
             raise ToolError(str(e)[:1000]) from None
         except Exception as e:  # noqa: BLE001 - a tool failure is a tool result, not a protocol error
             raise ToolError(f"{type(e).__name__}: {e}"[:1000]) from None
         if isinstance(out, (bytes, bytearray)):
-            return [{"type": "image", "data": base64.b64encode(bytes(out)).decode(), "mimeType": "image/png"}]
+            return [{"type": "image", "data": base64.b64encode(bytes(out)).decode(), "mimeType": image_mime(bytes(out))}]
         return [{"type": "text", "text": json.dumps(out, default=str)}]
 
     def handle(self, msg):
@@ -457,12 +507,29 @@ class Server:
             params = {}
         try:
             if method == "initialize":
-                res = {"protocolVersion": params.get("protocolVersion") or PROTOCOL, "capabilities": {"tools": {}},
+                res = {"protocolVersion": params.get("protocolVersion") or PROTOCOL, "capabilities": {"tools": {}, "resources": {}, "prompts": {}},
                        "serverInfo": {"name": "drums", "version": self.version}}
             elif method == "ping":
                 res = {}
             elif method == "tools/list":
                 res = {"tools": tool_list()}
+            elif method == "resources/list":
+                res = {"resources": resource_list()}
+            elif method == "resources/templates/list":
+                res = {"resourceTemplates": []}
+            elif method == "resources/read":
+                res = read_resource(str(params.get("uri") or ""))
+                if res is None:
+                    return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32002, "message": f"resource not found: {params.get('uri')}"}}
+            elif method == "prompts/list":
+                res = {"prompts": prompt_list()}
+            elif method == "prompts/get":
+                try:
+                    res = get_prompt(str(params.get("name") or ""), params.get("arguments") or {})
+                except KeyError:
+                    return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": f"unknown prompt: {params.get('name')}"}}
+                except ValueError as e:
+                    return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": str(e)}}
             elif method == "tools/call":
                 try:
                     res = {"content": self.call(params.get("name"), params.get("arguments") or {}), "isError": False}
@@ -499,15 +566,19 @@ class Server:
 
 # ---- entry point ----------------------------------------------------------------------------------------------------
 def read_token() -> str | None:
-    """$DRUMS_TOKEN, else the contents of $DRUMS_TOKEN_FILE, else /etc/drums/token when readable."""
+    """$DRUMS_TOKEN, else the contents of $DRUMS_TOKEN_FILE, else /etc/drums/token when readable, else $DRUMS_API_KEY,
+    else the key `drums login` stored."""
     tok = os.environ.get("DRUMS_TOKEN")
     if tok:
         return tok
     tf = os.environ.get("DRUMS_TOKEN_FILE") or ("/etc/drums/token" if os.access("/etc/drums/token", os.R_OK) else None)
     if tf and os.path.exists(tf):
         with open(tf) as f:
-            return f.read().strip() or None
-    return None
+            v = f.read().strip()
+            if v:
+                return v
+    from . import default_token  # noqa: PLC0415 - DRUMS_API_KEY, then the key `drums login` stored
+    return default_token()
 
 
 def add_arguments(ap: argparse.ArgumentParser) -> argparse.ArgumentParser:
