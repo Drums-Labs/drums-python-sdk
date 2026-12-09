@@ -372,7 +372,8 @@ drums train monitor <run> [--kind K] [--status S]  # what the run monitor found,
 drums train monitor-set <run> --auto-fix off|notify|safe [--analysis-budget-usd N] [--cancel-at-budget-share 0.5-1|none]
 drums train ack|dismiss <run> <finding>      drums train apply <run> <finding> --yes   # safe proposals only
 drums train report <run> [--base-report B --trained-report T]   # Markdown; --json for all of it
-drums evals monitor <report> [--kind K]      # what the monitor finds in an evaluation (read-only)
+drums evals monitor <report> [--kind K]      # what the monitor finds in an evaluation
+drums evals apply <report> <key> --yes       # apply its safe proposal (lower concurrency, wait for the endpoint, retry)
 
 drums deploy list|show|create|watch|stop|try
 drums keys list|create|revoke                # API keys (needs keys:admin)
@@ -427,7 +428,7 @@ The key is never sent over plain http to a host that is not this machine (`--all
 
 ## MCP
 
-Drums publishes one MCP server with 117 tools in three layers: the console (projects, environments, verifiers, tasks,
+Drums publishes one MCP server with 118 tools in three layers: the console (projects, environments, verifiers, tasks,
 task set versions, evaluations, training on your compute or Drums GPUs, the run monitor and run report, deployments, endpoint keys, model downloads,
 task families, members, secret references, usage, limits, billing caps), the workspace (computers, snapshots,
 tasks, task sets, runs, API keys, audit log, app accounts) and the desktop itself (GUI, screenshot, shell, files,

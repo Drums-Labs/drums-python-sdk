@@ -35,6 +35,8 @@ def sample(schema: dict, name: str):
             return "Qwen/Qwen3.5-0.8B"
         if name == "family":
             return "files_rename"
+        if name == "key":
+            return "endpoint_errors"
         if name == "name" and "a-z0-9_-" in pat:
             return "openai-key"
         if pat:
