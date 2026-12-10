@@ -658,7 +658,8 @@ def cmd_train_start(ctx: Ctx) -> int:
                    "checkpoint_every_steps": a.checkpoint_every},
         "compute_target": a.compute_target,
         "desktop_runtime": a.desktop_runtime,
-        "compute": {"desktops": a.desktops, "hours": a.hours, "usd": a.usd},
+        # `drums train create` without --desktops passes None: the recipe's 128 on your compute
+        "compute": {"desktops": 128 if a.desktops is None else a.desktops, "hours": a.hours, "usd": a.usd},
     }
     if a.base_model:
         body["base_model"] = a.base_model

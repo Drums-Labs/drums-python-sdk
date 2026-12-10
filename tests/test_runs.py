@@ -16,6 +16,9 @@ from drums import runs  # noqa: E402
 
 TOKEN = "t" * 43
 RUN_ID = "7d4f0c1e-3b9a-4c55-9a1e-2f6b8c0d1e2f"
+TRAINING_RUN = "0b6e2a51-8f0c-4d2e-9a77-3c1d5e9f4a10"
+MISSING_TR = "11111111-1111-4111-8111-111111111111"
+ENDED_TR = "22222222-2222-4222-8222-222222222222"
 
 
 class Gw(BaseHTTPRequestHandler):
@@ -53,6 +56,11 @@ class Gw(BaseHTTPRequestHandler):
                 if self.command == "POST" and self.path == "/v1/runs":
                     return self._reply(400, {"error": "invalid run spec: task_ids Required", "code": "invalid_request"})
                 return self._reply(404, {"error": "method not allowed on this path", "code": "not_found"})
+            if self.command == "POST" and self.path == "/v1/runs" and (body or {}).get("training_run_id") == MISSING_TR:
+                return self._reply(404, {"error": "training_run_id: no such training run in this workspace", "code": "not_found"})
+            if self.command == "POST" and self.path == "/v1/runs" and (body or {}).get("training_run_id") == ENDED_TR:
+                return self._reply(409, {"error": "training run 5 cannot be attached: it has ended", "code": "invalid_state",
+                                         "details": {"reason": "training_run_not_attachable"}})
             if self.command == "POST" and self.path == "/v1/runs":
                 reply = {"run_id": RUN_ID, "status": "running", "created": True}
                 if Gw.open_label:
@@ -283,6 +291,25 @@ class RunObject(unittest.TestCase):
         with self.c.run("d3", kind="training") as r:
             pass
         self.assertNotIn("desktops_provisioned", self.calls("POST", "/v1/runs")[-1]["body"])
+
+    def test_training_run_id_links_the_open_and_a_refused_link_raises(self):
+        with self.c.run("d2", kind="training", training_run_id=TRAINING_RUN) as r:
+            r.step(0)
+        self.assertEqual(self.calls("POST", "/v1/runs")[0]["body"]["training_run_id"], TRAINING_RUN)
+        self.assertEqual(r.id, RUN_ID)
+        with self.c.run("d3", kind="training") as r:
+            pass
+        self.assertNotIn("training_run_id", self.calls("POST", "/v1/runs")[-1]["body"])
+        with self.assertRaises(drums.NotFound) as e:
+            with self.c.run("d4", kind="training", training_run_id=MISSING_TR) as r:
+                r.step(0)
+        self.assertIn("training_run_id", str(e.exception))
+        with self.assertRaises(drums.DrumsError) as e:
+            with self.c.run("d5", kind="training", training_run_id=ENDED_TR) as r:
+                r.step(0)
+        self.assertEqual(e.exception.status, 409)
+        with self.assertRaises(drums.BadRequest):
+            self.c.run("d6", kind="training", training_run_id="not-a-uuid")
 
     def test_desktops_get_the_label_the_open_reply_names(self):
         Gw.open_label = "d2-7d4f"                     # another running run held "d2"

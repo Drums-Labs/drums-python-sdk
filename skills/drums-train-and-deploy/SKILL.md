@@ -20,7 +20,9 @@ says which steps are done and the next one. Read the resource `drums://docs/trai
 ## Start the run
 
 - Drums GPUs: `start_training_run` with `compute_target: "drums_managed"` and
-  `managed: {validation_version_id, heldout_version_id, gpu_cap_usd}`. Drums trains, picks the best checkpoint on the
+  `managed: {validation_version_id, heldout_version_id}` (add `gpu_cap_usd` only when the user names a lower cap; left
+  out it is the server's default, 300 USD). Leave `compute.desktops` out: the server sizes the run to the desktops the
+  workspace can run at once. Drums trains, picks the best checkpoint on the
   validation set, exports it, deploys it and evaluates base and trained on the held-out version.
   CLI: `drums train create --managed --version TRAIN --validation-version VAL --heldout-version HELD --base-model M`.
 - Own compute: `compute_target: "own_modal"` or `"own_gpu_box"`; the reply carries the config and commands to run.

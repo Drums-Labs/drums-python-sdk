@@ -62,7 +62,7 @@ from .errors import (ActionFailed, AuthError, BadRequest, BatchError, Certificat
 from . import runs as _runs
 from .runs import Run, RunNotSupported
 
-__version__ = "0.6.2"
+__version__ = "0.6.3"
 LOCAL_URL = "http://127.0.0.1:7070"
 DEFAULT_URL = os.environ.get("DRUMS_URL") or os.environ.get("DRUMSD_URL") or LOCAL_URL
 _NO_SERVER_HINT = ("no server answers at " + LOCAL_URL + " and DRUMS_URL is not set. Set DRUMS_URL to your gateway "
@@ -764,19 +764,24 @@ class Client:
         return self.call("GET", f"/v1/runs/{urllib.parse.quote(str(run_id))}")
 
     def open_run(self, name: str, kind: str = "training", *, task_set=None, config=None, flush_s: float = 30.0,
-                 strict: bool = False, label: str | None = None, desktops_provisioned: int | None = None) -> "Run":
+                 strict: bool = False, label: str | None = None, desktops_provisioned: int | None = None,
+                 training_run_id: str | None = None) -> "Run":
         """A Run (drums.runs.Run): `with client.open_run(name, kind="training", task_set=..., config=...) as run:` opens
         it on the gateway, `run.step(step, reward=..., zero_advantage_share=..., rollouts=..., desktops_busy=...)`
         records a point (sent at most once per `flush_s` s), and the block's end closes it (failed when the block
         raised). Desktops created while it is open carry its label (the one the gateway's open reply names).
         `desktops_provisioned` is sent on open (and step() takes its own). On a gateway without run routes it is a
         no-op with one warning (strict=True raises instead); a 409 on a heartbeat or close means the run ended on
-        the gateway, and the SDK stops sending for it."""
+        the gateway, and the SDK stops sending for it.
+        `training_run_id` links this trainer run to a project's training run queued for your own compute (its id from
+        the console, `drums train list` or `drums train start`): opening moves that run to running, every step is
+        carried to it and the close ends it. A refused link (no such run in the workspace, or one that cannot be
+        attached) raises instead of being skipped."""
         return Run(self, name, kind, task_set=task_set, config=config, flush_s=flush_s, strict=strict, label=label,
-                   desktops_provisioned=desktops_provisioned)
+                   desktops_provisioned=desktops_provisioned, training_run_id=training_run_id)
 
     def run(self, name_or_id: str, kind: str | None = None, **kw):
-        """`client.run(name, kind="training", task_set=..., config=...)` -> a Run to use as a context manager
+        """`client.run(name, kind="training", task_set=..., config=..., training_run_id=...)` -> a Run to use as a context manager
         (see open_run). `client.run(run_id)` with a run UUID and nothing else is the 0.3 call: the run's record
         (GET /v1/runs/{id}, also `get_run`)."""
         if kind is None and not kw and _runs.is_uuid(name_or_id):
