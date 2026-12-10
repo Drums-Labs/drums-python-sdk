@@ -31,7 +31,7 @@ import time
 import urllib.parse
 import urllib.request
 
-from ._console_tools import PENDING_MANAGED, ConsoleToolError, ConsoleTools, page  # noqa: F401
+from ._console_tools import PENDING_MANAGED, PROJECT_READ_TOOLS, ConsoleToolError, ConsoleTools, page  # noqa: F401
 from .console import CERT_HINT, ConsoleError
 
 #: Replaced by tests.
@@ -68,6 +68,21 @@ ID = lambda dest, help_: ((dest.replace("_", "-"),), dest, {"metavar": dest.spli
 OPT = lambda flag, dest, **kw: ((flag,), dest, kw)  # noqa: E731
 JSONARG = lambda flag, dest, help_: ((flag,), dest, {"type": json.loads, "metavar": "JSON", "help": help_})  # noqa: E731
 LIMIT = [OPT("--limit", "limit", type=int), OPT("--cursor", "cursor")]
+
+
+def _json_doc(v: str):
+    """A JSON object given inline, or @FILE to read it from a file."""
+    try:
+        if v.startswith("@"):
+            with open(v[1:], encoding="utf-8") as f:
+                return json.load(f)
+        return json.loads(v)
+    except (OSError, ValueError) as e:
+        raise argparse.ArgumentTypeError(f"not a JSON object or @FILE: {e}") from None
+
+
+JSONDOC = lambda flag, dest, help_, **kw: ((flag,), dest, {"type": _json_doc, "metavar": "JSON|@FILE", "help": help_, **kw})  # noqa: E731
+CID = ID("computer_id", "desktop (computer) id")
 
 _KINDS = ("reward_val_divergence", "turn_cap_jump", "terminal_shortcut", "actions_after_success", "endpoint_errors", "desktop_setup_failure", "checker_disagreement", "budget_burn")
 
@@ -215,6 +230,48 @@ VERBS = [
      [OPT("--monthly-limit-cents", "monthly_limit_cents", type=int), OPT("--spend-alert-cents", "spend_alert_cents", type=int),
       OPT("--clear", "clear", action="append", choices=("monthly_limit_cents", "spend_alert_cents"))]),
     ("audit", None, None, "the workspace's audit log", None),
+
+    # the desktop gateway (--url / DRUMS_URL): templates, host tasks, snapshots, desktop actions
+    ("desktops", "templates", "list_templates", "templates a desktop can start from", []),
+    ("desktops", "tasks", "list_tasks", "verified tasks on this host (load one with `desktops load`)",
+     [OPT("--domain", "domain"), OPT("--limit", "limit", type=int)]),
+    ("desktops", "task", "get_task", "one host task document (instruction, setup, checker)", [ID("task_id", "task id")]),
+    ("desktops", "task-sets", "list_task_sets", "task sets this workspace can run on desktops", [OPT("--limit", "limit", type=int)]),
+    ("desktops", "task-set", "get_task_set", "one task set with its items", [ID("task_set_id", "task set id")]),
+    ("desktops", "load", "load_task", "load a task into a running desktop and start a new episode",
+     [CID, OPT("--task-id", "task_id"), OPT("--task-set", "task_set_id"), JSONDOC("--task", "task", "a whole task document")]),
+    ("desktops", "verify", "verify", "score the desktop's state with the loaded task's checker", [CID]),
+    ("desktops", "fork", "fork", "fork a running desktop into n children from this exact state", [CID, OPT("--n", "n", type=int)]),
+    ("desktops", "reset", "reset", "reset a desktop to its template and start a new episode", [CID]),
+    ("desktops", "gui", "gui", "run pyautogui code on the desktop", [CID, (("code",), "code", {"help": "pyautogui code"})]),
+    ("desktops", "read-file", "read_file", "read a file on the desktop", [CID, (("path",), "path", {})]),
+    ("desktops", "write-file", "write_file", "write a file on the desktop (--content, or --from a local file)",
+     [CID, (("path",), "path", {}), OPT("--content", "content"), OPT("--from", "_from", metavar="FILE", help="local file to send")]),
+    ("desktops", "ls", "list_dir", "list a directory on the desktop", [CID, (("path",), "path", {})]),
+    ("desktops", "convert", "office_convert", "convert an office file on the desktop (LibreOffice)",
+     [CID, (("path",), "path", {}), OPT("--format", "format", required=True), OPT("--outdir", "outdir")]),
+    ("desktops", "sheet", "spreadsheet_read", "read a spreadsheet's cells on the desktop", [CID, (("path",), "path", {})]),
+    ("desktops", "tabs", "browser_tabs", "the desktop browser's open tabs", [CID]),
+    ("desktops", "open-url", "browser_open", "open a URL in the desktop browser", [CID, (("url",), "url", {})]),
+    ("snapshots", "list", "list_snapshots", "saved desktop states", []),
+    ("snapshots", "create", "create_snapshot", "save a desktop's current state (it keeps running)", [CID, OPT("--name", "name")]),
+    ("snapshots", "delete", "delete_snapshot", "delete a snapshot", [ID("snapshot_id", "snapshot id")]),
+    ("runs", "list", "list_runs", "gateway runs, newest first", [OPT("--status", "status"), OPT("--limit", "limit", type=int)]),
+    ("runs", "create", "create_run", "submit a gateway run (a RunSpec)",
+     [JSONDOC("--spec", "spec", "the RunSpec", required=True), OPT("--idempotency-key", "idempotency_key")]),
+    ("runs", "show", "get_run", "one gateway run's status and results", [ID("run_id", "run id")]),
+    ("runs", "evals", "list_evaluations", "gateway evaluation runs, newest first", [OPT("--status", "status"), OPT("--limit", "limit", type=int)]),
+    ("runs", "eval-create", "create_evaluation", "submit a gateway evaluation (a RunSpec; kind is set to evaluation)",
+     [JSONDOC("--spec", "spec", "the RunSpec", required=True), OPT("--idempotency-key", "idempotency_key")]),
+    ("runs", "eval-show", "get_evaluation", "one gateway evaluation's per-task results", [ID("run_id", "run id")]),
+
+    ("app-accounts", "list", "list_app_accounts", "logins for apps behind a sign-in (never a secret)", []),
+    ("app-accounts", "request-credentials", "request_app_credentials",
+     "a single-use link where an owner or admin enters an app account's credentials",
+     [OPT("--app", "app"), OPT("--label", "label"), OPT("--account", "account_id", help="an existing account to update")]),
+    ("app-accounts", "credentials-status", "get_app_credentials_request", "the state of a credentials link", [ID("link_id", "link id")]),
+    ("app-accounts", "request-managed", "request_managed_account", "ask for a Drums-managed account of an app (owners and admins)",
+     [OPT("--app", "app", required=True), OPT("--note", "note")]),
 ]
 
 
@@ -261,6 +318,28 @@ def _usage(msg):
     return UsageError(msg)
 
 
+def _call_gateway(ctx, name: str, t: dict, args: dict, ct):
+    """A workspace or desktop tool: the desktop gateway at --url / DRUMS_URL, through the code `drums mcp` runs."""
+    from . import mcp as _mcp  # noqa: PLC0415
+    writes = str(t.get("scope") or "").endswith(":write")
+    if t.get("destructive") and not ctx.dry_run and not confirm(ctx, f"{name.replace('_', ' ')} {' '.join(str(v) for k, v in args.items() if k != 'confirm')}"):
+        raise _usage("not confirmed; nothing was sent")
+    if ctx.dry_run and writes:
+        return ctx.dry("TOOL", name, args), None
+    try:
+        content = _mcp.Server(client=_desktop_client(ctx), console=ct).call(name, args)
+    except _mcp.ToolError as e:
+        raise VerbError(str(e)) from None
+    c = content[0] if content else {"type": "text", "text": "null"}
+    if c.get("type") == "image":
+        import base64  # noqa: PLC0415
+        return None, base64.b64decode(c["data"])
+    try:
+        return None, json.loads(c.get("text") or "null")
+    except ValueError:
+        return None, c.get("text")
+
+
 def call_tool(ctx, name: str, args: dict, *, tool: dict | None = None):
     """Validate like the MCP server, honour --dry-run and --yes, call the route, raise ConsoleError-like failures."""
     from .mcp import validate  # noqa: PLC0415
@@ -272,6 +351,8 @@ def call_tool(ctx, name: str, args: dict, *, tool: dict | None = None):
         if problem:
             raise _usage(problem)
     ct = tools_for(ctx)
+    if t.get("layer") in ("workspace", "desktop") and name not in PROJECT_READ_TOOLS:
+        return _call_gateway(ctx, name, t, args, ct)
     if "http" not in t:            # a project read tool the gateway serves from its database: the console's routes here
         try:
             return None, getattr(ct, name)(args)
@@ -332,6 +413,11 @@ def run_tool_verb(ctx) -> int:
         if bool(a._checkpoint) == bool(a._base_model):
             raise _usage("give --checkpoint or --base-model")
         args["source"] = {"kind": "checkpoint", "checkpoint_id": a._checkpoint} if a._checkpoint else {"kind": "base_model", "base_model": a._base_model}
+    if name == "write_file" and getattr(a, "_from", None):
+        if "content" in args:
+            raise _usage("give --content or --from, not both")
+        with open(a._from, encoding="utf-8") as f:
+            args["content"] = f.read()
     if name == "set_training_recording" and "record_episodes" not in args:
         raise _usage("give --on or --off")
     if name.startswith("watch_"):
@@ -807,6 +893,8 @@ def add_verbs(sub, groups: dict, parents) -> None:
     conn, proj, write = parents
     yes = argparse.ArgumentParser(add_help=False)
     yes.add_argument("--yes", "-y", action="store_true", help="do not ask; the user already agreed")
+    gw = argparse.ArgumentParser(add_help=False)
+    gw.add_argument("--url", help="the desktop gateway (default DRUMS_URL)")
 
     def group(name, help_):
         if name not in groups:
@@ -819,13 +907,15 @@ def add_verbs(sub, groups: dict, parents) -> None:
              "keys": "API keys and endpoint keys", "model": "download trained weights", "task-families": "Drums-generated task families",
              "members": "workspace members (read-only)", "secrets": "secret refs (never values)", "limits": "workspace limits and the spend cap",
              "billing": "credits, usage and caps (never charges a card)", "desktops": "isolated desktops on the gateway",
-             "settings": "workspace settings", "runs": "gateway runs (evaluations and training on desktops)"}
+             "settings": "workspace settings", "runs": "gateway runs (evaluations and training on desktops)",
+             "snapshots": "saved desktop states", "app-accounts": "logins for apps behind a sign-in"}
     for grp, verb, tool, help_, specs in VERBS:
         if specs is None:
             continue
         t = spec(tool)
-        writes = "http" in t and t["http"]["method"] != "GET"
-        ps = [conn] + ([write] if writes else []) + ([yes] if t.get("destructive") else [])
+        on_gateway = t.get("layer") in ("workspace", "desktop") and tool not in PROJECT_READ_TOOLS
+        writes = t["http"]["method"] != "GET" if "http" in t else on_gateway and str(t.get("scope") or "").endswith(":write")
+        ps = [conn] + ([gw] if on_gateway else []) + ([write] if writes else []) + ([yes] if t.get("destructive") else [])
         if verb is None:
             p = sub.add_parser(grp, parents=ps, help=help_)
         else:
@@ -937,9 +1027,8 @@ def add_verbs(sub, groups: dict, parents) -> None:
         if verb == "exec":
             p.add_argument("command")
             p.add_argument("--timeout", type=int)
-    for verb, sp in s.choices.items():
-        if verb != "restart":            # restart is a console route (a VERBS row), not the gateway
-            sp.set_defaults(func=cmd_desktops, desktops_command=verb)
+    for verb in ("list", "create", "show", "screenshot", "exec", "destroy"):     # the rest are VERBS rows
+        s.choices[verb].set_defaults(func=cmd_desktops, desktops_command=verb)
 
     p = sub.add_parser("commands", parents=[conn], help="every command and option (with --json, for docs)")
     p.set_defaults(func=cmd_commands)
