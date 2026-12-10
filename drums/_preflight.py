@@ -195,32 +195,22 @@ class _Links:
 
 
 def _console_up(url: str, timeout: float) -> tuple:
-    """(ok, detail, fix) for a GET of the console's sign-in page; no token is sent. A failed certificate check is tried
-    again with certifi's bundle when certifi is installed (python.org's macOS Python has no root certificates)."""
+    """(ok, detail, fix) for a GET of the console's sign-in page; no token is sent. TLS is verified with the SDK's
+    CA certificates (certifi's bundle plus the system store, or SSL_CERT_FILE / REQUESTS_CA_BUNDLE)."""
     import ssl  # noqa: PLC0415
+    from . import _tls  # noqa: PLC0415
     req = urllib.request.Request(url.rstrip("/") + "/sign-in", method="GET", headers={"User-Agent": "drums-preflight"})
     t0 = time.monotonic()
-    ctx = None
-    for _ in range(2):
-        try:
-            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:      # noqa: S310 (the user's or the default https URL)
-                return r.status < 500, f"HTTP {r.status} in {time.monotonic() - t0:.1f} s", None
-        except urllib.error.HTTPError as e:
-            return e.code < 500, f"HTTP {e.code} in {time.monotonic() - t0:.1f} s", "the console is failing: wait before launching"
-        except (urllib.error.URLError, OSError) as e:
-            reason = getattr(e, "reason", e)
-            if isinstance(reason, ssl.SSLCertVerificationError):
-                if ctx is None:
-                    try:
-                        import certifi  # noqa: PLC0415
-                        ctx = ssl.create_default_context(cafile=certifi.where())
-                        continue
-                    except ImportError:
-                        pass
-                return False, "TLS certificate not verified by this Python", ("on macOS run \"Install Certificates.command\" "
-                                                                             "(in /Applications/Python 3.x/) or pip install certifi")
-            return False, f"no answer ({reason})", "the console is down: wait before launching"
-    return False, "no answer", "the console is down: wait before launching"
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=_tls.context()) as r:      # noqa: S310 (the user's or the default https URL)
+            return r.status < 500, f"HTTP {r.status} in {time.monotonic() - t0:.1f} s", None
+    except urllib.error.HTTPError as e:
+        return e.code < 500, f"HTTP {e.code} in {time.monotonic() - t0:.1f} s", "the console is failing: wait before launching"
+    except (urllib.error.URLError, OSError) as e:
+        reason = getattr(e, "reason", e)
+        if isinstance(reason, ssl.SSLCertVerificationError):
+            return False, "TLS certificate not verified", _tls.hint()
+        return False, f"no answer ({reason})", "the console is down: wait before launching"
 
 
 def preflight(desktops: int, hours: float, *, model_gpus=None, task_set: str | None = None, url: str | None = None,

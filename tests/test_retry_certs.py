@@ -1,5 +1,5 @@
 """Retry-After on every call (429 from the gateway's rate limit or no capacity, for GET and POST alike), the retry
-budget and its off switch, and the TLS fallback to certifi's CA bundle. Localhost fakes only."""
+budget and its off switch, and TLS certificate failures. Localhost fakes only."""
 import email.utils
 import io
 import json
@@ -198,64 +198,29 @@ def cert_failure():
     return urllib.error.URLError(ssl.SSLCertVerificationError(1, "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate"))
 
 
-class CertifiFallback(unittest.TestCase):
-    def test_a_failed_system_store_switches_to_certifi_once_with_a_hint(self):
-        c = drums.Client("https://gw.example/gw", TOKEN)
-        c._opener = _Opener([cert_failure()])
-        good = _Opener([b'{"ok": true}', b'{"ok": true}'])
-        err = io.StringIO()
-        with mock.patch.object(drums, "_certifi_context", return_value=ssl.create_default_context()), \
-                mock.patch.object(drums.urllib.request, "build_opener", return_value=good) as build, redirect_stderr(err):
-            self.assertEqual(c.call("POST", "/v1/slots/s1/step", {"action": {}}), {"ok": True})     # safe: nothing was sent
-            self.assertEqual(c.health(), {"ok": True})
-        self.assertEqual(build.call_count, 1)
-        self.assertTrue(c._certifi)
-        lines = err.getvalue().strip().splitlines()
-        self.assertEqual(len(lines), 1)
-        self.assertIn("certifi", lines[0])
-        self.assertIn("https://gw.example:443", lines[0])
-        self.assertIn("Install Certificates.command", lines[0])
-        self.assertNotIn(TOKEN, err.getvalue())
-
-    def test_without_certifi_the_error_names_the_fix_and_is_not_retried(self):
+class CertificateFailures(unittest.TestCase):
+    def test_a_failed_certificate_raises_at_once_with_the_fix(self):
         c = drums.Client("https://gw.example/gw", TOKEN, retry_s=30)
         c._opener = _Opener([cert_failure()])
         t0 = time.monotonic()
-        with mock.patch.object(drums, "_certifi_context", return_value=None):
+        with mock.patch.dict(drums.os.environ, {"SSL_CERT_FILE": "", "REQUESTS_CA_BUNDLE": ""}):
             with self.assertRaises(drums.CertificateError) as cm:
                 c.health()
         self.assertLess(time.monotonic() - t0, 1.0)              # a GET is not retried for retry_s on a cert failure
         self.assertIsInstance(cm.exception, drums.DaemonUnavailable)
         msg = str(cm.exception)
-        self.assertIn("Install Certificates.command", msg)
-        self.assertIn("pip install certifi", msg)
         self.assertIn("gw.example", msg)
+        self.assertIn("SSL_CERT_FILE", msg)
         self.assertNotIn(TOKEN, msg)
 
-    def test_when_certifi_fails_too_the_error_says_so(self):
+    def test_the_opener_keeps_the_redirect_policy_and_verifies_with_the_sdks_cas(self):
         c = drums.Client("https://gw.example/gw", TOKEN)
-        c._opener = _Opener([cert_failure()])
-        with mock.patch.object(drums, "_certifi_context", return_value=ssl.create_default_context()), \
-                mock.patch.object(drums.urllib.request, "build_opener", return_value=_Opener([cert_failure()])), redirect_stderr(io.StringIO()):
-            with self.assertRaises(drums.CertificateError) as cm:
-                c.health()
-        self.assertIn("certifi's bundle could not verify it either", str(cm.exception))
-
-    def test_the_certifi_opener_keeps_the_redirect_policy(self):
-        c = drums.Client("https://gw.example/gw", TOKEN)
-        built = []
-        real = urllib.request.build_opener
-
-        def spy(*handlers):
-            built.append(handlers)
-            return real(*handlers)
-        with mock.patch.object(drums, "_certifi_context", return_value=ssl.create_default_context()), \
-                mock.patch.object(drums.urllib.request, "build_opener", side_effect=spy), redirect_stderr(io.StringIO()):
-            self.assertTrue(c._use_certifi())
-            self.assertFalse(c._use_certifi())                  # once
-        self.assertTrue(any(isinstance(h, drums._RedirectPolicy) for h in built[0]))
-        self.assertTrue(any(isinstance(h, urllib.request.HTTPSHandler) for h in built[0]))
-
+        kinds = [type(h) for h in c._opener.handlers]
+        self.assertIn(drums._RedirectPolicy, kinds)
+        https = [h for h in c._opener.handlers if isinstance(h, urllib.request.HTTPSHandler)]
+        self.assertEqual(len(https), 1)
+        self.assertEqual(https[0]._context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(https[0]._context.check_hostname)
 
 if __name__ == "__main__":
     unittest.main()

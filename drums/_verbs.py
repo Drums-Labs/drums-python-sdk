@@ -605,7 +605,8 @@ def fetch(url: str, path: str) -> str:
     """Download url to path (streamed) and return its sha256. Replaced by tests."""
     h = hashlib.sha256()
     req = urllib.request.Request(url, headers={"User-Agent": "drums-cli"})
-    with urllib.request.urlopen(req, timeout=600) as r, open(path + ".part", "wb") as f:  # noqa: S310 - presigned https link
+    from . import _tls  # noqa: PLC0415
+    with urllib.request.urlopen(req, timeout=600, context=_tls.context()) as r, open(path + ".part", "wb") as f:  # noqa: S310 - presigned https link
         while True:
             chunk = r.read(1 << 20)
             if not chunk:

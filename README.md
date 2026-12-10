@@ -8,7 +8,8 @@ computer-use agents. Use it to create a desktop, act on it, fork or reset it, an
 The same package installs the `drums` command line tool and an MCP server.
 
 It works with Drums Cloud or with a [drumsd](https://github.com/Drums-Labs/drumsd) host you run yourself. It needs
-Python 3.9+ and has no dependencies.
+Python 3.9+; its one dependency is certifi, for TLS certificates that work on every Python (python.org's
+macOS Python ships without them).
 
 ## Install
 

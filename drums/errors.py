@@ -150,9 +150,9 @@ class DaemonUnavailable(DrumsError):
 
 
 class CertificateError(DaemonUnavailable):
-    """The server's TLS certificate could not be verified, so nothing was sent. Most often python.org's macOS Python,
-    which has no root certificates until "Install Certificates.command" runs; the client already retried with
-    certifi's CA bundle when certifi is installed. `origin` is scheme://host:port, `hint` the fix. A subclass of
+    """The server's TLS certificate could not be verified against certifi's bundle and the system store (or the
+    bundle SSL_CERT_FILE / REQUESTS_CA_BUNDLE names), so nothing was sent. `origin` is scheme://host:port, `hint`
+    the fix. A subclass of
     DaemonUnavailable, so `except DaemonUnavailable` still catches it."""
 
     def __init__(self, origin: str, reason: str, hint: str):

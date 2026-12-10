@@ -38,11 +38,11 @@ save is *capture* and fork is *branch*. They are the same things.
   backoff, for at most 60 s of waiting per call: `drums.RetryPolicy(max_wait_s=..., max_attempts=..., base_s=...,
   cap_s=..., jitter=...)`, passed as `connect(..., retry=...)`. `RetryPolicy(max_wait_s=0)` or
   `DRUMS_RETRY_MAX_WAIT_S=0` turns it off. `drums mcp` waits at most 10 s, so a chat turn does not hang.
-- **Certificates.** python.org's macOS Python has no root certificates until you run `Install Certificates.command`
-  (in `/Applications/Python 3.x/`), so the first HTTPS call fails with `CERTIFICATE_VERIFY_FAILED` even though
-  `curl` works. When the system store cannot verify the server and `certifi` is installed (`pip install certifi`),
-  the client retries once with certifi's CA bundle and prints one line saying so; without certifi it raises
-  `CertificateError` with the same fix. The token exchange below shares the fallback.
+- **Certificates.** Every HTTPS request (gateway, token exchange, console, downloads) verifies the server against
+  certifi's CA bundle (a dependency) plus the system store, so python.org's macOS Python, which ships without root
+  certificates, works as installed. Set `SSL_CERT_FILE` or `REQUESTS_CA_BUNDLE` to trust only the bundle it names
+  (for a proxy that re-signs TLS). A certificate that is not trusted raises `CertificateError` with the fix, and
+  nothing is sent.
 - **Desktop tokens.** `drums.connect(url, key)` is unchanged. With a Drums API key (`drums_sk_...`) the client asks
   the gateway once how it authenticates (`GET <url>/auth`, no credential sent). When the gateway says `token` or
   `both`, the key goes once to the console's token URL and the gateway only ever receives the short-lived desktop

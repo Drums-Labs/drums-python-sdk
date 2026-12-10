@@ -21,6 +21,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      - run: python -m pip install -e .          # its one dependency, certifi
       - run: python -m unittest discover -s tests -v
       - name: Build and check the package
         if: matrix.python == '3.12'
@@ -29,7 +30,7 @@ jobs:
           python -m build
           python -m twine check --strict dist/*
 
-  # the SDK has no runtime dependencies; the audited set is what CI installs to build and check it (pip, build,
+  # the audited set is the SDK's runtime dependency (certifi) and what CI installs to build and check it (pip, build,
   # twine and their dependencies). Fails on any advisory not in .pip-audit-ignore.
   audit:
     name: pip-audit

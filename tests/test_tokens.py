@@ -318,53 +318,18 @@ def _cert_failure():
 
 
 class ExchangeCertificates(unittest.TestCase):
-    """The token exchange builds its own connection to the console: it gets the same certifi fallback as the gateway."""
+    """The token exchange builds its own connection to the console, with the same CAs and the same error."""
 
-    def client(self, outcomes):
+    def test_a_failed_certificate_on_the_console_names_the_console(self):
         from unittest import mock
         c = drums.Client("https://gw.example/gw", KEY)
         c._cred._mode, c._cred._token_url = "token", "https://console.example/api/v1/tokens"
-        built = []
-
-        def build(token):
-            built.append((token is not None, c._certifi_ctx is not None))
-            return _Opener(outcomes.pop(0))
-        return c, built, mock.patch.object(c, "_build_opener", side_effect=build)
-
-    def test_a_failed_system_store_on_the_console_switches_to_certifi(self):
-        from unittest import mock
-        tok = b'{"token": "tok-1", "expires_in": 3600}'
-        c, built, patch = self.client([_cert_failure(), b"gateway opener", tok])   # _use_certifi rebuilds the gateway's opener too
-        err = io.StringIO()
-        with patch, mock.patch.object(drums, "_certifi_context", return_value=ssl.create_default_context()), redirect_stderr(err):
-            self.assertEqual(c._cred.bearer(c), "tok-1")
-        self.assertTrue(c._certifi)
-        self.assertEqual(built, [(True, False), (True, True), (True, True)])     # the retry used certifi's bundle
-        line = err.getvalue().strip()
-        self.assertEqual(len(line.splitlines()), 1)
-        self.assertIn("https://console.example:443", line)
-        self.assertNotIn(KEY, line)
-        self.assertNotIn("tok-1", line)
-
-    def test_without_certifi_the_console_error_names_the_fix(self):
-        from unittest import mock
-        c, _, patch = self.client([_cert_failure()])
-        with patch, mock.patch.object(drums, "_certifi_context", return_value=None):
+        with mock.patch.object(c, "_build_opener", return_value=_Opener(_cert_failure())):
             with self.assertRaises(drums.CertificateError) as cm:
                 c._cred.bearer(c)
         msg = str(cm.exception)
         self.assertIn("console.example", msg)
-        self.assertIn("pip install certifi", msg)
         self.assertNotIn(KEY, msg)
-
-    def test_a_client_already_on_certifi_uses_it_for_the_exchange(self):
-        from unittest import mock
-        c, built, patch = self.client([b'{"token": "tok-2", "expires_in": 3600}'])
-        c._certifi, c._certifi_ctx = True, ssl.create_default_context()
-        with patch:
-            self.assertEqual(c._cred.bearer(c), "tok-2")
-        self.assertEqual(built, [(True, True)])
-
 
 if __name__ == "__main__":
     unittest.main()
