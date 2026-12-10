@@ -396,16 +396,6 @@ class VerbTests(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertEqual(len(json.loads(out)["items"]), 118)
 
-    def test_every_console_tool_has_a_named_verb(self):
-        named = {t for _, _, t, _, _ in _verbs.VERBS if t}
-        custom = {"start_training_run", "list_endpoint_keys", "create_endpoint_key", "revoke_endpoint_key", "get_model_download",
-                  "list_base_models", "list_custom_models", "add_custom_model", "list_project_tasks", "create_project_task",
-                  "create_project", "list_eval_reports", "cancel_eval_report", "list_training_runs", "cancel_training_run",
-                  "whoami", "list_task_set_versions", "list_projects", "get_project"}
-        from drums import mcp as _mcp
-        console = {t["name"] for t in _mcp.catalogue()["tools"] if t["layer"] == "console"}
-        self.assertEqual(sorted(console - named - custom), [])
-
     # commands --json ----------------------------------------------------------------------------------------------------
     def test_commands_json_lists_every_verb(self):
         code, out, err = self.run_cli("commands", "--json")

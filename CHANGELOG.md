@@ -3,6 +3,22 @@
 All notable changes to the `drums` Python SDK. The SDK talks to drumsd over its HTTP API; the drumsd version each
 SDK version was built against is noted where it matters.
 
+## 0.6.5 - 2026-12-10
+
+### Added
+
+- **Every MCP tool now has a CLI command.** A new test maps each of the 118 tools in the catalogue to its command
+  and fails when a tool is added without one (or without a written reason it needs none). It found 30 tools that
+  could only be reached through `drums tool`; they now have commands. They talk to the desktop gateway (`--url`
+  or `DRUMS_URL`) through the same code `drums mcp` runs, so arguments are checked the same way:
+  - `drums desktops templates | tasks | task | task-sets | task-set` list what a desktop can start from and run.
+  - `drums desktops load | verify | fork | reset` load a task, score it, fork or reset a desktop.
+  - `drums desktops gui | read-file | write-file | ls | convert | sheet | tabs | open-url` act inside a desktop.
+  - `drums snapshots list | create | delete` for saved desktop states.
+  - `drums runs list | create | show | evals | eval-create | eval-show` for gateway runs (`--spec JSON` or `@FILE`).
+  - `drums app-accounts list | request-credentials | credentials-status | request-managed`.
+- Writes take `--dry-run`, and `snapshots delete` asks for `--yes`, like every other destructive command.
+
 ## 0.6.4 - 2026-12-10
 
 ### Added
