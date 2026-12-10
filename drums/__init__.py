@@ -1,4 +1,4 @@
-"""Drums SDK: isolated desktop environments for computer-use RL (standard library only).
+"""Drums SDK: isolated desktop environments for computer-use RL (the standard library and certifi).
 
     import drums
     with drums.connect("http://127.0.0.1:7070", token) as client:              # closes the envs it made on exit
@@ -24,10 +24,9 @@ requests while drumsd is unreachable, and any request (step, screenshot, verify,
 jittered backoff, within `RetryPolicy.max_wait_s` (default 60 s; `retry=RetryPolicy(max_wait_s=0)` or
 $DRUMS_RETRY_MAX_WAIT_S=0 turns it off). Everything else is raised with the gate report.
 
-TLS: when the system certificate store cannot verify the server (python.org's macOS Python ships without root
-certificates until "Install Certificates.command" runs), the client retries the handshake once with certifi's CA
-bundle if certifi is installed, and says so in one line on stderr; without certifi it raises CertificateError with
-the fix.
+TLS: servers are verified against certifi's CA bundle plus the system store, so python.org's macOS Python (which
+ships without root certificates) works as installed. SSL_CERT_FILE or REQUESTS_CA_BUNDLE, when set, names the only
+bundle trusted. A certificate that is not trusted raises CertificateError with the fix; nothing is sent.
 
 Cleanup: envs and saved states have leases on the server (default: reaped after 30 min unused; `idle_timeout=` and
 `ttl=` on create/fork/save change that, 0 = never), so a crashed trainer does not hold the host forever. The client
@@ -59,10 +58,11 @@ import warnings
 from .errors import (ActionFailed, AuthError, BadRequest, BatchError, CertificateError, CheckerError, CheckpointStale, Conflict, DaemonUnavailable, DrumsError, EnvFailed,  # noqa: F401
                      EnvGone, ForkError, GateFailed, GuestError, InsecureTransport, InvalidEpisode, NotFound, NotQuiescent, Overloaded, Quarantined, RedirectRefused, RestoreFailed,
                      TaskSetupFailed, TaskUnsupported)
+from . import _tls
 from . import runs as _runs
 from .runs import Run, RunNotSupported
 
-__version__ = "0.6.5"
+__version__ = "0.6.6"
 LOCAL_URL = "http://127.0.0.1:7070"
 DEFAULT_URL = os.environ.get("DRUMS_URL") or os.environ.get("DRUMSD_URL") or LOCAL_URL
 _NO_SERVER_HINT = ("no server answers at " + LOCAL_URL + " and DRUMS_URL is not set. Set DRUMS_URL to your gateway "
@@ -228,17 +228,6 @@ def _is_cert_failure(e: BaseException) -> bool:
     return isinstance(reason, ssl.SSLCertVerificationError) or isinstance(e, ssl.SSLCertVerificationError)
 
 
-def _certifi_context():
-    """An SSL context with certifi's CA bundle, or None when certifi is not installed."""
-    try:
-        import certifi  # noqa: PLC0415
-    except ImportError:
-        return None
-    return ssl.create_default_context(cafile=certifi.where())
-
-
-_CERT_HINT = ("python.org's macOS Python has no root certificates until you run \"Install Certificates.command\" "
-              "(in /Applications/Python 3.x/); or `pip install certifi` and the SDK uses it automatically")
 API_KEY_PREFIX = "drums_sk_"
 TOKEN_RENEW_BEFORE_S = 300.0
 
@@ -252,8 +241,8 @@ class _Credentials:
     token) is sent as it is and nothing is discovered. Neither value is ever part of a repr, a log line or an error
     message: errors name the origin and the HTTP status only.
 
-    The exchange (and every renewal) uses the client's transport: the certifi fallback when the system certificate
-    store cannot verify the console, and the client's RetryPolicy for a 429 (waiting at least its Retry-After). In
+    The exchange (and every renewal) uses the client's transport: the SDK's CA certificates (_tls), and the client's
+    RetryPolicy for a 429 (waiting at least its Retry-After). In
     `token` mode, where there is no fallback, a 5xx or a dropped connection is retried within the same budget too;
     asking for a token twice only mints a second token, so it is always safe to repeat."""
 
@@ -350,8 +339,6 @@ class _Credentials:
             self._mode = "api_key"              # drumsd, or a gateway without token support
             return
         except (RedirectRefused, urllib.error.URLError, ConnectionError, TimeoutError, OSError, ValueError) as e:
-            if _is_cert_failure(e) and client._use_certifi():
-                return self._discover(client)    # once: _use_certifi is False the second time
             return                              # unknown for now; the request itself will report the transport problem
         mode = info.get("auth_mode") if isinstance(info, dict) else None
         url = info.get("token_url") if isinstance(info, dict) else None
@@ -364,7 +351,7 @@ class _Credentials:
     def _exchange(self, client, now: float, patient: bool = True):
         """POST the key to the token URL. A 429 is retried under the client's RetryPolicy (at least its Retry-After);
         with `patient` (token mode and no valid token: nothing else would work) a 5xx or a dropped connection is too.
-        A failed certificate check switches the client to certifi's bundle once, as for the gateway."""
+        A failed certificate check raises CertificateError, as for the gateway."""
         url = self._token_url
         origin = _origin_text(url)
         policy = client.retry
@@ -403,10 +390,7 @@ class _Credentials:
                 raise err from None
             except (urllib.error.URLError, ConnectionError, TimeoutError, OSError) as e:
                 if _is_cert_failure(e):
-                    if client._use_certifi(origin):
-                        continue
-                    raise CertificateError(origin, str(getattr(e, "reason", e)),
-                                           "certifi's bundle could not verify it either" if client._certifi else _CERT_HINT) from None
+                    raise CertificateError(origin, str(getattr(e, "reason", e)), _tls.hint()) from None
                 if patient and backoff(None):
                     continue
                 raise DaemonUnavailable(0, f"could not exchange the API key for a desktop token at {origin}: {type(e).__name__}") from None
@@ -488,9 +472,7 @@ class Client:
             allow_insecure_http = os.environ.get("DRUMS_ALLOW_INSECURE_HTTP", "").strip().lower() in ("1", "true", "yes")
         self.allow_insecure_http = bool(allow_insecure_http)
         # redirects: same origin only, MAX_REDIRECTS hops, check_transport on every hop (RedirectRefused otherwise)
-        self._opener = urllib.request.build_opener(_RedirectPolicy(self.token, self.allow_insecure_http))
-        self._certifi = False          # True once the system store failed and certifi's bundle is in use
-        self._certifi_ctx = None
+        self._opener = self._build_opener(self.token)
         self._cred = _Credentials(self.token)    # API key -> desktop token exchange when the gateway asks for it
         self._owned: dict[str, None] = {}          # ids of envs this client created and has not closed (insertion order)
         self._owned_lock = threading.Lock()
@@ -584,35 +566,17 @@ class Client:
         self.close()
 
     # transport --------------------------------------------------------------------------------------------------------
-    def _use_certifi(self, origin: str | None = None) -> bool:
-        """Switch this client to certifi's CA bundle (once; the gateway and the token exchange share it). False when
-        certifi is missing or already in use. `origin` is the server whose certificate failed (default: the gateway)."""
-        if self._certifi:
-            return False
-        ctx = _certifi_context()
-        if ctx is None:
-            return False
-        self._certifi_ctx = ctx
-        self._opener = self._build_opener(self.token)
-        self._certifi = True
-        sys.stderr.write(f"drums: the system certificate store could not verify {origin or _origin_text(self.url)}; using certifi's CA bundle "
-                         "(to fix Python's own store on macOS, run \"Install Certificates.command\")\n")
-        return True
-
     def _build_opener(self, token: str | None):
-        """An opener with the same-origin redirect policy for `token`, and certifi's bundle once the client uses it."""
-        handlers = [_RedirectPolicy(token, self.allow_insecure_http)]
-        if self._certifi_ctx is not None:
-            handlers.append(urllib.request.HTTPSHandler(context=self._certifi_ctx))
-        return urllib.request.build_opener(*handlers)
+        """An opener with the same-origin redirect policy for `token`, verifying TLS with the SDK's CAs (_tls)."""
+        return urllib.request.build_opener(_RedirectPolicy(token, self.allow_insecure_http),
+                                           urllib.request.HTTPSHandler(context=_tls.context()))
 
     def call(self, method: str, path: str, body=None, raw: bool = False, timeout: float | None = None, headers: dict | None = None):
         """One request. GETs are retried while drumsd is unreachable (up to retry_s: a restarting drumsd comes back and
         reconciles); other methods are not retried after a dropped connection, since their outcome is unknown.
         A 429 (rate limited, or no capacity right now: nothing was started) is retried for every method by
-        `self.retry` (RetryPolicy), waiting at least the reply's Retry-After. A failed TLS certificate check is
-        retried once with certifi's CA bundle when certifi is installed (the handshake failed before anything was
-        sent), else raises CertificateError with the fix.
+        `self.retry` (RetryPolicy), waiting at least the reply's Retry-After. A failed TLS certificate check
+        raises CertificateError with the fix (the handshake failed before anything was sent).
         `headers` are added to the request (e.g. Idempotency-Key). A redirect is followed only to the same origin
         (scheme, host, port), at most MAX_REDIRECTS hops; any other redirect raises RedirectRefused unfollowed."""
         data = None if body is None else json.dumps(body).encode()
@@ -677,10 +641,7 @@ class Client:
                     raise err from None
             except (urllib.error.URLError, ConnectionError, TimeoutError, OSError) as e:
                 if _is_cert_failure(e):
-                    if self._use_certifi():
-                        continue
-                    raise CertificateError(_origin_text(self.url), str(getattr(e, "reason", e)),
-                                           "certifi's bundle could not verify it either" if self._certifi else _CERT_HINT) from None
+                    raise CertificateError(_origin_text(self.url), str(getattr(e, "reason", e)), _tls.hint()) from None
                 if self._implicit_local and not self._answered and isinstance(getattr(e, "reason", e), ConnectionRefusedError):
                     raise DaemonUnavailable(0, _NO_SERVER_HINT) from None
                 if time.monotonic() >= deadline:

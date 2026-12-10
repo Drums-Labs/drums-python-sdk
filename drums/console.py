@@ -31,6 +31,7 @@ import uuid
 import urllib.parse
 import urllib.request
 
+from . import _tls
 from .errors import InsecureTransport
 
 DEFAULT_BASE_URL = "https://console.drums.run"
@@ -62,7 +63,7 @@ class ConsoleError(Exception):
         """One line saying what to do about it, or None."""
         scope = self.details.get("scope") if isinstance(self.details, dict) else None
         if self.status == 0 and "CERTIFICATE_VERIFY_FAILED" in (self.message or ""):
-            return CERT_HINT
+            return _tls.hint()
         if self.status == 0:
             return "check --base-url (or DRUMS_BASE_URL) and your network"
         if self.status == 401:
@@ -143,18 +144,15 @@ def urllib_transport(method: str, url: str, headers: dict, data: bytes | None, t
     """-> (status, headers, body bytes). Raises OSError/URLError when there is no reply."""
     req = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
-        return _open(req, timeout, None)
+        return _open(req, timeout)
     except urllib.error.URLError as e:
         if not _cert_failure(e):
             raise
-        ctx = _certifi_context()
-        if ctx is None:
-            raise urllib.error.URLError(f"{getattr(e, 'reason', e)}; {CERT_HINT}") from None
-        return _open(urllib.request.Request(url, data=data, method=method, headers=headers), timeout, ctx)
+        raise urllib.error.URLError(f"{getattr(e, 'reason', e)}; {_tls.hint()}") from None
 
 
-def _open(req, timeout, ctx):
-    handlers = [_NoRedirect()] + ([urllib.request.HTTPSHandler(context=ctx)] if ctx is not None else [])
+def _open(req, timeout):
+    handlers = [_NoRedirect(), urllib.request.HTTPSHandler(context=_tls.context())]
     try:
         with urllib.request.build_opener(*handlers).open(req, timeout=timeout) as r:
             return r.status, dict(r.headers.items()), r.read()
@@ -165,23 +163,14 @@ def _open(req, timeout, ctx):
             e.close()
 
 
-CERT_HINT = ("python.org's macOS Python has no root certificates until you run \"Install Certificates.command\" "
-             "(in /Applications/Python 3.x/), or `pip install certifi` (used automatically), or set SSL_CERT_FILE")
+CERT_HINT = ("the server's TLS certificate is not trusted by certifi's bundle or the system store; behind a proxy that "
+             "re-signs TLS, set SSL_CERT_FILE to a bundle that includes its CA")
 
 
 def _cert_failure(e: BaseException) -> bool:
     import ssl  # noqa: PLC0415
     reason = getattr(e, "reason", e)
     return isinstance(reason, ssl.SSLCertVerificationError) or "CERTIFICATE_VERIFY_FAILED" in str(reason)
-
-
-def _certifi_context():
-    try:
-        import certifi  # noqa: PLC0415
-        import ssl  # noqa: PLC0415
-    except ImportError:
-        return None
-    return ssl.create_default_context(cafile=certifi.where())
 
 
 def _retry_after(headers: dict) -> float | None:

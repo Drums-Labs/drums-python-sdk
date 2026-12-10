@@ -3,6 +3,20 @@
 All notable changes to the `drums` Python SDK. The SDK talks to drumsd over its HTTP API; the drumsd version each
 SDK version was built against is noted where it matters.
 
+## 0.6.6 - 2026-12-10
+
+### Changed
+
+- **HTTPS works on python.org's macOS Python as installed.** That Python ships without root certificates, so
+  `drums.connect()` used to fail with `CertificateError` until you ran "Install Certificates.command" or installed
+  certifi. The SDK now depends on certifi and verifies every server (gateway, token exchange, console, downloads)
+  against certifi's bundle plus the system store, so a company CA the operating system trusts still works.
+- `SSL_CERT_FILE` or `REQUESTS_CA_BUNDLE`, when set, names the only bundle trusted (a file or a directory), as
+  curl and requests do.
+- The one-time retry with certifi and its stderr notice are gone: there is nothing left to fall back to. A
+  certificate that is not trusted raises `CertificateError` at once, with a fix that names the CA source in use.
+- First runtime dependency: `certifi>=2023.7.22`.
+
 ## 0.6.5 - 2026-12-10
 
 ### Added
