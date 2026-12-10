@@ -3,6 +3,19 @@
 All notable changes to the `drums` Python SDK. The SDK talks to drumsd over its HTTP API; the drumsd version each
 SDK version was built against is noted where it matters.
 
+## 0.6.4 - 2026-12-10
+
+### Added
+
+- **`drums train create --adapter full|lora`.** Drums GPUs train qwen3.5-0.8b and qwen3.5-2b with LoRA and
+  qwen3.5-27b with full weights. Left out, the adapter is not sent and the console applies the model's own (needs the
+  console of 2026-12-10 or later; an older one refuses a 0.8B or 2B run without `--adapter lora`). An adapter the
+  model does not train with comes back as the API's own error. It works on your own compute too.
+- **`drums model download --part adapter|merged`.** A LoRA run's export has two parts: the adapter (the default,
+  small) or the adapter merged into the base model (full size). A full-weights export has one part and ignores it.
+- **MCP catalogue 0.5.3:** `get_model_download` takes `part`; `start_training_run` says how to give the adapter.
+  Same 118 tools.
+
 ## 0.6.3 - 2026-12-09
 
 ### Fixed

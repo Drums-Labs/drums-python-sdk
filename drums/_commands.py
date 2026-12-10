@@ -661,6 +661,8 @@ def cmd_train_start(ctx: Ctx) -> int:
         # `drums train create` without --desktops passes None: the recipe's 128 on your compute
         "compute": {"desktops": 128 if a.desktops is None else a.desktops, "hours": a.hours, "usd": a.usd},
     }
+    if getattr(a, "adapter", None):          # `drums train create --adapter` (on your compute too)
+        body["config"]["adapter"] = a.adapter
     if a.base_model:
         body["base_model"] = a.base_model
     else:

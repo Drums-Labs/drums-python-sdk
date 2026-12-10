@@ -188,6 +188,35 @@ class VerbTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("--validation-version", err)
 
+    def test_train_create_adapter(self):
+        Fake.managed = True
+        Fake.replies["start_training_run"] = {"id": U, "status": "queued", "managed": {"phase": "queued", "queue_position": 1, "gpu_cap_usd": 300}}
+        base = ["train", "create", "--managed", "--version", U, "--validation-version", V, "--heldout-version", V,
+                "--base-model", "qwen3.5-0.8b", "--steps", "2"]
+        code, out, err = self.run_cli(*base, "--adapter", "lora")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.last()["body"]["config"]["adapter"], "lora")
+        # left out: not sent, so the server applies the model's own adapter from the catalog
+        code, out, err = self.run_cli(*base)
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("adapter", self.last()["body"]["config"])
+        # a combination the server refuses comes back as the API's own error
+        Fake.replies["start_training_run"] = (400, {"code": "invalid_request", "error": "invalid body: config.adapter: Drums GPUs train this model with LoRA only."})
+        code, out, err = self.run_cli(*base, "--adapter", "full")
+        self.assertEqual(code, 1)
+        self.assertIn("config.adapter: Drums GPUs train this model with LoRA only", err)
+        self.assertEqual(self.last()["body"]["config"]["adapter"], "full")
+        # only full or lora
+        with self.assertRaises(SystemExit) as e:
+            self.run_cli(*base, "--adapter", "qlora")
+        self.assertEqual(e.exception.code, 2)
+        # own compute takes it too
+        Fake.replies["start_training_run"] = {"id": U, "status": "queued"}
+        code, out, err = self.run_cli("train", "create", "--version", U, "--base-model", "qwen3.5-27b", "--adapter", "lora")
+        self.assertEqual(code, 0, err)
+        posts = [x for x in Fake.log if x["method"] == "POST" and x["path"].endswith("/training-runs")]
+        self.assertEqual(posts[-1]["body"]["config"]["adapter"], "lora")
+
     def test_train_watch_until_done(self):
         Fake.replies["watch_training_run"] = [{"id": U, "status": "running", "managed": {"phase": "training", "queue_position": 0}},
                                               {"id": U, "status": "running", "managed": {"phase": "deploying", "queue_position": 0}},
@@ -297,6 +326,14 @@ class VerbTests(unittest.TestCase):
         code, out, err = self.run_cli("model", "download", "--export", E1, "--links-only")
         self.assertEqual(code, 0, err)
         self.assertIn("https://s3/a", out)
+        self.assertEqual(self.last()["query"], {})          # left out: the server's default part
+        code, out, err = self.run_cli("model", "download", "--export", E1, "--links-only", "--part", "merged")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.last()["path"], f"{P}/model-exports/{E1}/download")
+        self.assertEqual(self.last()["query"], {"part": "merged"})
+        with self.assertRaises(SystemExit) as e:
+            self.run_cli("model", "download", "--export", E1, "--links-only", "--part", "weights")
+        self.assertEqual(e.exception.code, 2)
 
     def test_model_download_gated(self):
         code, out, err = self.run_cli("model", "download", "--run", U)
