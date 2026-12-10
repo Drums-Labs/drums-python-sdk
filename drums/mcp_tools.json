@@ -1040,7 +1040,7 @@
           },
           "network": {
             "type": "object",
-            "description": "{\"mode\": \"off\"} or {\"mode\": \"allow\", \"hosts\": [\"example.com\"]}."
+            "description": "Outbound network of the desktop. {\"mode\": \"off\"} (the default) or {\"mode\": \"allowlist\", \"allow\": [{\"host\": \"example.com\", \"port\": 443}]}: up to 64 DNS names (no IP addresses), each with a port."
           }
         },
         "required": [
