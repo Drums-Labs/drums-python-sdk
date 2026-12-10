@@ -33,6 +33,11 @@ classifiers = [
 # certifi's CA bundle: python.org's macOS Python ships without root certificates. Nothing else.
 dependencies = ["certifi>=2023.7.22"]
 
+[project.optional-dependencies]
+# drums.trainers adapters; the SDK itself never imports these.
+river = ["river-client>=0.25.0"]
+tinker = ["tinker-cookbook>=0.8.1"]
+
 [project.urls]
 Homepage = "https://drums.run"
 Documentation = "https://docs.drums.run"
@@ -45,7 +50,7 @@ Issues = "https://github.com/Drums-Labs/drums-python-sdk/issues"
 drums = "drums.cli:main"
 
 [tool.setuptools]
-packages = ["drums"]
+packages = ["drums", "drums.trainers"]
 
 [tool.setuptools.package-data]
 drums = ["mcp_tools.json"]

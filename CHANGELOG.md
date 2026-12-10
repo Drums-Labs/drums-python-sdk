@@ -3,6 +3,23 @@
 All notable changes to the `drums` Python SDK. The SDK talks to drumsd over its HTTP API; the drumsd version each
 SDK version was built against is noted where it matters.
 
+## Unreleased
+
+### Added
+
+- **`drums.trainers`: a task set as an environment for River and Tinker.** Each attempt runs on its own desktop
+  with the task's setup; the model acts through the `gui` and `screenshot` tools (or the full hybrid set) and sees a
+  screenshot after every GUI action; the task's checker gives the reward.
+  - `drums.trainers.river.drums_env(client, session)` is a `river_client.rl.Env` factory for `RolloutEngine`.
+    Tool calls run in order, screenshots go up as session image handles.
+  - `drums.trainers.tinker.DrumsDataset` is a tinker-cookbook `RLDataset` of `EnvGroupBuilder`s (one per task,
+    `group_size` desktops each) over a `MessageEnv`. The builders hold only picklable values.
+  - A reward the audit does not trust (invalid episode, checker error, `scope_violation`, `redundant_disagree`, ...)
+    never reaches the trainer as a number: River drops the trajectory; Tinker skips the group when
+    `catch_group_errors=True`. Drums being unreachable stops the run.
+  - `drums.trainers.load_tasks` reads a task-set JSONL and refuses held-out tasks.
+  - New extras `river` and `tinker`. The SDK still imports neither.
+
 ## 0.6.6 - 2026-12-10
 
 ### Changed
