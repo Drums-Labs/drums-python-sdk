@@ -439,6 +439,8 @@ def cmd_train_create(ctx) -> int:
             "compute": {"hours": a.hours, "usd": a.usd}}
     if a.gpu_cap_usd is not None:            # left out: the server's default cap (one source for the number)
         args["managed"]["gpu_cap_usd"] = a.gpu_cap_usd
+    if a.adapter is not None:                # left out: the catalog's for the model (LoRA for 0.8B and 2B, full for 27B)
+        args["config"]["adapter"] = a.adapter
     if a.desktops is not None:
         args["compute"]["desktops"] = a.desktops
     if a.base_model:
@@ -541,7 +543,10 @@ def cmd_model_download(ctx) -> int:
             raise VerbError(f"no ready export for run {a.run} yet ({len(ex.get('items', []))} export(s)); "
                             "watch the run with `drums train watch` and try again")
         export_id = max(ready, key=lambda x: x.get("step") or 0)["id"]
-    _, links = call_tool(ctx, "get_model_download", {"project": project, "export_id": export_id})
+    req = {"project": project, "export_id": export_id}
+    if a.part:                                # left out: the server's default, the adapter of a LoRA run
+        req["part"] = a.part
+    _, links = call_tool(ctx, "get_model_download", req)
     if a.links_only:
         if ctx.json:
             ctx.emit(links)
@@ -853,6 +858,9 @@ def add_verbs(sub, groups: dict, parents) -> None:
     p.add_argument("--validation-version", help="--managed: the frozen validation version that picks the checkpoint")
     p.add_argument("--heldout-version", help="--managed: the frozen held-out version base and trained are measured on")
     p.add_argument("--gpu-cap-usd", type=float, help="--managed: GPU spend cap (default: the server's, 300 USD)")
+    p.add_argument("--adapter", choices=("full", "lora"),
+                   help="full weights or a LoRA adapter (default: the model's own; on Drums GPUs LoRA for qwen3.5-0.8b and "
+                        "qwen3.5-2b, full for qwen3.5-27b; another is refused by the server)")
     p.add_argument("--max-turns", type=int, default=15)
     p.add_argument("--compute-target", choices=("own_modal", "own_gpu_box"), default="own_modal")
     p.add_argument("--desktop-runtime", choices=("drums_cloud", "own_host"), default="drums_cloud")
@@ -887,6 +895,8 @@ def add_verbs(sub, groups: dict, parents) -> None:
     p.add_argument("--run", help="training run id: its latest ready export")
     p.add_argument("--export", help="a model export id")
     p.add_argument("--out", help="directory (default drums-model-<export>)")
+    p.add_argument("--part", choices=("adapter", "merged"),
+                   help="a LoRA run's export: adapter (default, small) or merged (adapter merged into the base, full size)")
     p.add_argument("--links-only", action="store_true", help="print the one-hour links instead of downloading")
     p.set_defaults(func=cmd_model_download)
 

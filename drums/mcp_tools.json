@@ -1,6 +1,6 @@
 {
-  "$comment": "Canonical Drums MCP tool list, catalogue 0.5.2. Both servers (gateway /gw/mcp in TypeScript, `drums mcp` stdio in Python) load this file verbatim and must list exactly these tools with exactly these inputSchemas; the copies in Drums-Labs/drums (services/gateway/src/mcp/tools.json) and Drums-Labs/drums-python-sdk (drums/mcp_tools.json) are byte-identical. `scope` is the API-key scope the tool needs (null: any key); `destructive` tools require `confirm: true`; `layer` is workspace (gateway /v1), console (the console API, described by `http`: path parameters in braces come from the arguments, {workspace} from the key, `query` and `body` name the arguments sent, `paginate` is server (limit and cursor go to the route) or client (the server pages the route's items with limit and an offset cursor)) or desktop. `gate` names a feature a workspace may not have yet; `handler` names a tool with its own code in both servers. Desktop tools take `computer_id` (the Python server fills it from --env when bound).",
-  "version": "0.5.2",
+  "$comment": "Canonical Drums MCP tool list, catalogue 0.5.3. Both servers (gateway /gw/mcp in TypeScript, `drums mcp` stdio in Python) load this file verbatim and must list exactly these tools with exactly these inputSchemas; the copies in Drums-Labs/drums (services/gateway/src/mcp/tools.json) and Drums-Labs/drums-python-sdk (drums/mcp_tools.json) are byte-identical. `scope` is the API-key scope the tool needs (null: any key); `destructive` tools require `confirm: true`; `layer` is workspace (gateway /v1), console (the console API, described by `http`: path parameters in braces come from the arguments, {workspace} from the key, `query` and `body` name the arguments sent, `paginate` is server (limit and cursor go to the route) or client (the server pages the route's items with limit and an offset cursor)) or desktop. `gate` names a feature a workspace may not have yet; `handler` names a tool with its own code in both servers. Desktop tools take `computer_id` (the Python server fills it from --env when bound).",
+  "version": "0.5.3",
   "tools": [
     {
       "name": "list_templates",
@@ -1784,7 +1784,7 @@
       "name": "start_training_run",
       "layer": "console",
       "scope": "training:write",
-      "description": "Queue a training run on a frozen train version. compute_target: drums_managed (Drums GPUs: Drums trains, picks the best checkpoint on validation, deploys it and evaluates base vs trained on held-out; pass managed: {validation_version_id, heldout_version_id, gpu_cap_usd}) or own_modal / own_gpu_box (your compute; the reply carries the rl-config.toml and the commands to start it). config: {\"algorithm\": \"grpo\", \"budget\": {\"unit\": \"steps\", \"amount\": 64}, \"max_turns_per_attempt\": 15, \"seeds\": 1, \"checkpoint_every_steps\": 8}. Give base_model or custom_model_id. Follow with watch_training_run. If Drums GPUs are not enabled for the workspace the error says so.",
+      "description": "Queue a training run on a frozen train version. compute_target: drums_managed (Drums GPUs: Drums trains, picks the best checkpoint on validation, deploys it and evaluates base vs trained on held-out; pass managed: {validation_version_id, heldout_version_id, gpu_cap_usd}) or own_modal / own_gpu_box (your compute; the reply carries the rl-config.toml and the commands to start it). config: {\"algorithm\": \"grpo\", \"budget\": {\"unit\": \"steps\", \"amount\": 64}, \"max_turns_per_attempt\": 15, \"seeds\": 1, \"checkpoint_every_steps\": 8}; on drums_managed add \"adapter\": \"lora\" or \"full\" to config, or leave it out for the way Drums GPUs train that model (LoRA for qwen3.5-0.8b and qwen3.5-2b, full weights for qwen3.5-27b); another is refused. Give base_model or custom_model_id. Follow with watch_training_run. If Drums GPUs are not enabled for the workspace the error says so.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2951,7 +2951,7 @@
       "name": "get_model_download",
       "layer": "console",
       "scope": "training:write",
-      "description": "Download links for a ready model export: one presigned HTTPS link per file, valid for one hour, with its size and sha256. Give the links to the user or fetch them with curl and check each sha256; never paste them into shared places.",
+      "description": "Download links for a ready model export: one presigned HTTPS link per file, valid for one hour, with its size and sha256. Give the links to the user or fetch them with curl and check each sha256; never paste them into shared places. A LoRA run's export has two parts: part adapter (the default, small) or merged (the adapter merged into the base model, as large as the base); the reply's parts gives both sizes.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2965,6 +2965,14 @@
             "type": "string",
             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
             "description": "The model export id (a UUID)."
+          },
+          "part": {
+            "type": "string",
+            "enum": [
+              "adapter",
+              "merged"
+            ],
+            "description": "A LoRA run's export: adapter (default) or merged. A full-weights export has one part and ignores it."
           }
         },
         "required": [
@@ -2975,7 +2983,10 @@
       },
       "http": {
         "method": "POST",
-        "path": "/api/w/{workspace}/projects/{project}/model-exports/{export_id}/download"
+        "path": "/api/w/{workspace}/projects/{project}/model-exports/{export_id}/download",
+        "query": [
+          "part"
+        ]
       },
       "gate": "managed_training"
     },
