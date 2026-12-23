@@ -68,6 +68,10 @@ a crashed app), not that the agent failed. With the default `strict=True`, `veri
   This repo is also a Claude Code plugin.
   [MCP](https://github.com/Drums-Labs/drums-python-sdk/blob/main/docs/mcp.md) ·
   [MCP guide](https://console.drums.run/docs/guides/mcp)
+- **Train with River or Tinker.** `drums.trainers` turns a Drums task set into an environment for
+  `river_client.rl` (`pip install "drums-sdk[river]"`) or tinker-cookbook (`pip install "drums-sdk[tinker]"`): one
+  desktop per attempt, the task's checker as the reward, and rewards the audit does not trust left out of training.
+  `python examples/trainers/scripted_rollout.py --fake` runs both without an account.
 - **Errors.** Every failure is a typed exception under `drums.DrumsError`.
   [Errors reference](https://console.drums.run/docs/reference/errors)
 
